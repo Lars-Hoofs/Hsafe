@@ -5,9 +5,13 @@ import Fastify, { type FastifyInstance } from 'fastify'
 import type { Config } from './config.js'
 import type { Db } from './db/client.js'
 import { ensureCsrfCookie } from './http/csrf.js'
+import { createMailer } from './mail.js'
 import { errorHandler, registerRoutes, type AppContext } from './http/route.js'
 import { createUploadServer } from './files/uploads.js'
+import { accountRoutes } from './routes/account.js'
+import { adminRoutes } from './routes/admin.js'
 import { authRoutes } from './routes/auth.js'
+import { permissionRoutes } from './routes/permissions.js'
 import { downloadRoute, downloadUrlRoute } from './routes/downloads.js'
 import { nodeRoutes } from './routes/nodes.js'
 import { LocalStorage, type Storage } from './storage/storage.js'
@@ -55,8 +59,16 @@ export async function buildApp(
 
   app.get('/api/health', async () => ({ status: 'ok' }))
 
-  const ctx: AppContext = { db, config }
-  registerRoutes(app, ctx, [...authRoutes, ...nodeRoutes, downloadUrlRoute, downloadRoute(storage)])
+  const ctx: AppContext = { db, config, mailer: createMailer(config) }
+  registerRoutes(app, ctx, [
+    ...authRoutes,
+    ...accountRoutes,
+    ...adminRoutes,
+    ...nodeRoutes,
+    ...permissionRoutes,
+    downloadUrlRoute,
+    downloadRoute(storage),
+  ])
 
   // tus praat zijn eigen protocol en leest de body zelf; Fastify moet er
   // vanaf blijven. De autorisatie zit in de haken van de upload-server.

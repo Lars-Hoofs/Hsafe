@@ -3,12 +3,14 @@ import type { ZodType } from 'zod'
 import { resolveSession, SESSION_COOKIE, type AuthenticatedSession } from '../auth/session.js'
 import type { Config } from '../config.js'
 import type { Db } from '../db/client.js'
+import type { Mailer } from '../mail.js'
 import { assertCsrf } from './csrf.js'
 import { HttpError, badRequest, unauthorized } from './errors.js'
 
 export interface AppContext {
   db: Db
   config: Config
+  mailer: Mailer
 }
 
 export interface Input<P, B, Q> {
