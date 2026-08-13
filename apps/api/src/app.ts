@@ -12,6 +12,9 @@ import { accountRoutes } from './routes/account.js'
 import { adminRoutes } from './routes/admin.js'
 import { authRoutes } from './routes/auth.js'
 import { permissionRoutes } from './routes/permissions.js'
+import { shareRoutes } from './routes/shares.js'
+import { purgeRoute, trashRoutes } from './routes/trash.js'
+import { versionRoutes } from './routes/versions.js'
 import { downloadRoute, downloadUrlRoute } from './routes/downloads.js'
 import { nodeRoutes } from './routes/nodes.js'
 import { LocalStorage, type Storage } from './storage/storage.js'
@@ -66,6 +69,10 @@ export async function buildApp(
     ...adminRoutes,
     ...nodeRoutes,
     ...permissionRoutes,
+    ...versionRoutes,
+    ...shareRoutes,
+    ...trashRoutes,
+    purgeRoute(storage),
     downloadUrlRoute,
     downloadRoute(storage),
   ])

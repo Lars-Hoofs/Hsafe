@@ -19,18 +19,23 @@ const downloadUrl = defineRoute({
   method: 'GET',
   url: '/api/nodes/:id/download-url',
   params: z.object({ id: nodeId }),
-  query: z.object({ inline: z.enum(['true', 'false']).default('false') }),
+  query: z.object({
+    inline: z.enum(['true', 'false']).default('false'),
+    versionId: z.guid().optional(),
+  }),
   policy: onNode('viewer', (input: { params: { id: string } }) => input.params.id),
   async handler({ input, extra, app, req }) {
     if (extra.node.kind !== 'file' || !extra.node.currentVersionId) {
       throw badRequest('not_a_file', 'Deze knoop heeft geen inhoud')
     }
 
+    // Zonder versionId de huidige versie; met versionId die versie, mits hij
+    // bij dit bestand hoort. Anders zou een id uit een ander bestand volstaan.
     const [version] = await app.db
       .select()
       .from(fileVersions)
-      .where(eq(fileVersions.id, extra.node.currentVersionId))
-    if (!version) throw notFound()
+      .where(eq(fileVersions.id, input.query.versionId ?? extra.node.currentVersionId))
+    if (!version || version.nodeId !== extra.node.id) throw notFound()
 
     const inline = input.query.inline === 'true' && canShowInline(version.mime)
     const token = signDownload(
