@@ -1,3 +1,5 @@
+export * from './names.js'
+
 export const PERMISSION_LEVELS = ['viewer', 'editor', 'manager'] as const
 export type PermissionLevel = (typeof PERMISSION_LEVELS)[number]
 

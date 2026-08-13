@@ -95,3 +95,17 @@ export function client(app: FastifyInstance, origin = 'https://app.localhost', i
     del: (url: string) => request('DELETE', url),
   }
 }
+
+/** Logt in via de echte route, zodat sessie en csrf net zo werken als in de browser. */
+export async function loginAs(
+  app: FastifyInstance,
+  credentials: { email: string; password: string },
+) {
+  const c = client(app)
+  await c.get('/api/health')
+  const response = await c.post('/api/auth/login', credentials)
+  if (response.status !== 200) {
+    throw new Error(`inloggen mislukt (${response.status}): ${JSON.stringify(response.body)}`)
+  }
+  return c
+}

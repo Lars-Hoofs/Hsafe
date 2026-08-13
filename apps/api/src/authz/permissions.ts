@@ -75,3 +75,47 @@ export async function requireLevel(
   if (!atLeast(level, required)) throw forbidden(`Hiervoor is ${required} nodig`)
   return level
 }
+
+/**
+ * Ligt deze knoop op weg naar iets waar de gebruiker wel recht op heeft?
+ *
+ * Zonder dit zou een map die diep in de boom met je gedeeld is onbereikbaar
+ * zijn: je mag hem wel openen, maar niet zijn voorouders. Een doorgangsmap
+ * toont alleen de kinderen die verder naar beneden leiden, niets anders.
+ */
+export async function isPassthrough(db: Db, actor: Actor, nodeId: string): Promise<boolean> {
+  const rows = await db.execute<{ id: string }>(sql`
+    WITH RECURSIVE subject AS (
+      SELECT 'user'::text AS kind, ${actor.id}::uuid AS id
+      UNION ALL
+      SELECT 'group', group_id FROM group_members WHERE user_id = ${actor.id}
+    ),
+    granted AS (
+      SELECT DISTINCT p.node_id
+        FROM permissions p
+        JOIN subject s ON s.kind = p.subject_type AND s.id = p.subject_id
+    ),
+    reachable AS (
+      SELECT n.id, n.parent_id FROM nodes n WHERE n.id IN (SELECT node_id FROM granted)
+      UNION
+      SELECT n.id, n.parent_id FROM nodes n JOIN reachable r ON n.id = r.parent_id
+    )
+    SELECT id FROM reachable WHERE id = ${nodeId} LIMIT 1
+  `)
+  return rows.length > 0
+}
+
+/**
+ * Het recht waarmee een map geopend mag worden. Null betekent doorgangsmap.
+ * Gooit 404 als de gebruiker er helemaal niets te zoeken heeft.
+ */
+export async function browseLevel(
+  db: Db,
+  actor: Actor,
+  nodeId: string,
+): Promise<PermissionLevel | null> {
+  const level = await effectiveLevel(db, actor, nodeId)
+  if (level !== null) return level
+  if (await isPassthrough(db, actor, nodeId)) return null
+  throw notFound()
+}

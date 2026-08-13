@@ -7,6 +7,7 @@ import type { Db } from './db/client.js'
 import { ensureCsrfCookie } from './http/csrf.js'
 import { errorHandler, registerRoutes, type AppContext } from './http/route.js'
 import { authRoutes } from './routes/auth.js'
+import { nodeRoutes } from './routes/nodes.js'
 
 export async function buildApp(config: Config, db: Db): Promise<FastifyInstance> {
   const app = Fastify({
@@ -43,7 +44,7 @@ export async function buildApp(config: Config, db: Db): Promise<FastifyInstance>
   app.get('/api/health', async () => ({ status: 'ok' }))
 
   const ctx: AppContext = { db, config }
-  registerRoutes(app, ctx, [...authRoutes])
+  registerRoutes(app, ctx, [...authRoutes, ...nodeRoutes])
   errorHandler(app)
 
   return app

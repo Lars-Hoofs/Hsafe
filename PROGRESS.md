@@ -49,15 +49,15 @@ De redenatie staat in `docs/decisions.md`. Samenvatting:
 - [x] Eerste-admin bootstrap zonder standaardwachtwoord
 - [x] Centrale autorisatielaag: geen route zonder expliciete policy
 - [x] Rechten-erving via recursieve CTE
-- [ ] IDOR-testsuite
+- [x] IDOR-testsuite
 
 ## Fase 2 - Bestanden en mappen
 
-- [ ] Boomstructuur, unieke naam per map, path-normalisatie en traversal-tests
-- [ ] Storage-abstractie, lokale driver, UUID-namen buiten webroot
+- [x] Boomstructuur, unieke naam per map, path-normalisatie en traversal-tests
+- [~] Storage-abstractie, lokale driver, UUID-namen buiten webroot
 - [ ] Upload via tus, ook mappen-upload
 - [ ] Download via de app, `Content-Disposition: attachment`, files-origin
-- [ ] Hernoemen, verplaatsen, kopiëren, verwijderen (recursief, rechten-gecheckt)
+- [x] Hernoemen, verplaatsen, kopiëren, verwijderen (recursief, rechten-gecheckt)
 - [ ] Audit log op elke mutatie
 
 ## Fase 3 - Beheer

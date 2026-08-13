@@ -1,0 +1,290 @@
+import { nextFreeName, type PermissionLevel } from '@kluis/shared'
+import { and, eq, isNull, sql } from 'drizzle-orm'
+import type { Actor } from '../authz/permissions.js'
+import type { Db } from '../db/client.js'
+import { fileVersions, nodes } from '../db/schema.js'
+import { badRequest, conflict, forbidden } from '../http/errors.js'
+
+export type NodeRow = typeof nodes.$inferSelect
+
+export type Listing = {
+  id: string
+  kind: 'folder' | 'file'
+  name: string
+  size: number | null
+  mime: string | null
+  updatedAt: Date
+  /** Null bij een doorgangsmap: zichtbaar om doorheen te lopen, verder niets. */
+  level: PermissionLevel | null
+}
+
+const RANK = sql`CASE level WHEN 'manager' THEN 3 WHEN 'editor' THEN 2 ELSE 1 END`
+
+/**
+ * De inhoud van een map, gefilterd op wat deze gebruiker mag zien.
+ *
+ * Twee gevallen. Heeft de gebruiker recht op de map zelf, dan ziet hij alles
+ * erin: er zijn geen deny-regels, dus een kind kan het geerfde recht alleen
+ * verhogen of gelijk houden. Heeft hij dat recht niet, dan ziet hij alleen de
+ * kinderen die op weg liggen naar iets waar hij wel recht op heeft. Zonder die
+ * doorgangsmappen zou een map die met jou gedeeld is onbereikbaar zijn.
+ */
+export async function listChildren(
+  db: Db,
+  actor: Actor,
+  parentId: string,
+  parentLevel: PermissionLevel | null,
+): Promise<Listing[]> {
+  const rows = await db.execute<{
+    id: string
+    kind: 'folder' | 'file'
+    name: string
+    size: string | null
+    mime: string | null
+    updated_at: Date
+    own_level: PermissionLevel | null
+    passthrough: boolean
+  }>(sql`
+    WITH RECURSIVE subject AS (
+      SELECT 'user'::text AS kind, ${actor.id}::uuid AS id
+      UNION ALL
+      SELECT 'group', group_id FROM group_members WHERE user_id = ${actor.id}
+    ),
+    granted AS (
+      SELECT DISTINCT p.node_id
+        FROM permissions p
+        JOIN subject s ON s.kind = p.subject_type AND s.id = p.subject_id
+    ),
+    reachable AS (
+      SELECT n.id, n.parent_id FROM nodes n WHERE n.id IN (SELECT node_id FROM granted)
+      UNION
+      SELECT n.id, n.parent_id FROM nodes n JOIN reachable r ON n.id = r.parent_id
+    ),
+    own AS (
+      SELECT p.node_id, (
+        SELECT p2.level
+          FROM permissions p2
+          JOIN subject s2 ON s2.kind = p2.subject_type AND s2.id = p2.subject_id
+         WHERE p2.node_id = p.node_id
+         ORDER BY ${RANK} DESC
+         LIMIT 1
+      ) AS level
+        FROM permissions p
+        JOIN subject s ON s.kind = p.subject_type AND s.id = p.subject_id
+       GROUP BY p.node_id
+    )
+    SELECT n.id, n.kind, n.name, v.size::text AS size, v.mime, n.updated_at,
+           own.level AS own_level,
+           (r.id IS NOT NULL) AS passthrough
+      FROM nodes n
+      LEFT JOIN file_versions v ON v.id = n.current_version_id
+      LEFT JOIN own ON own.node_id = n.id
+      LEFT JOIN reachable r ON r.id = n.id
+     WHERE n.parent_id = ${parentId}
+       AND n.deleted_at IS NULL
+     ORDER BY n.kind DESC, n.name
+  `)
+
+  return rows
+    .filter((row) => parentLevel !== null || row.own_level !== null || row.passthrough)
+    .map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      name: row.name,
+      size: row.size === null ? null : Number(row.size),
+      mime: row.mime,
+      updatedAt: row.updated_at,
+      level: actor.isAdmin ? 'manager' : (row.own_level ?? parentLevel),
+    }))
+}
+
+/** Het pad van de wortel naar deze knoop, voor de kruimelbalk. */
+export async function pathTo(db: Db, nodeId: string): Promise<{ id: string; name: string }[]> {
+  const rows = await db.execute<{ id: string; name: string; depth: number }>(sql`
+    WITH RECURSIVE up AS (
+      SELECT id, parent_id, name, 0 AS depth FROM nodes WHERE id = ${nodeId}
+      UNION ALL
+      SELECT n.id, n.parent_id, n.name, u.depth + 1 FROM nodes n JOIN up u ON n.id = u.parent_id
+    )
+    SELECT id, name, depth FROM up ORDER BY depth DESC
+  `)
+  return rows.map((row) => ({ id: row.id, name: row.name }))
+}
+
+export async function createFolder(
+  db: Db,
+  parentId: string,
+  name: string,
+  ownerId: string,
+): Promise<NodeRow> {
+  const [row] = await withNameConflict(name, () =>
+    db.insert(nodes).values({ parentId, kind: 'folder', name, ownerId }).returning(),
+  )
+  return row!
+}
+
+export async function rename(db: Db, node: NodeRow, name: string): Promise<NodeRow> {
+  if (node.parentId === null) throw badRequest('root_immutable', 'De hoofdmap heeft geen naam')
+
+  const [row] = await withNameConflict(name, () =>
+    db.update(nodes).set({ name, updatedAt: new Date() }).where(eq(nodes.id, node.id)).returning(),
+  )
+  return row!
+}
+
+/**
+ * Verplaatst een knoop. Een map in zichzelf of in een eigen nakomeling
+ * verplaatsen zou de boom in een lus veranderen en die tak onbereikbaar maken,
+ * dus dat weigeren we expliciet.
+ */
+export async function move(db: Db, node: NodeRow, targetId: string): Promise<NodeRow> {
+  if (node.parentId === null) throw badRequest('root_immutable', 'De hoofdmap kan niet verplaatst')
+  if (targetId === node.id) throw badRequest('cycle', 'Een map kan niet in zichzelf')
+  if (await isDescendant(db, targetId, node.id)) {
+    throw badRequest('cycle', 'Een map kan niet in een eigen submap')
+  }
+
+  const [row] = await withNameConflict(node.name, () =>
+    db
+      .update(nodes)
+      .set({ parentId: targetId, updatedAt: new Date() })
+      .where(eq(nodes.id, node.id))
+      .returning(),
+  )
+  return row!
+}
+
+/**
+ * Kopieert een knoop en, bij een map, alles eronder. De inhoud van bestanden
+ * wordt niet gedupliceerd: de nieuwe versie wijst naar dezelfde opslagsleutel.
+ * Blobs worden nooit overschreven, alleen bijgemaakt, dus dat is veilig.
+ *
+ * ponytail: kopieert recursief in de applicatie, een rij per knoop. Prima tot
+ * tienduizenden knopen; daarboven is een INSERT ... SELECT met een CTE nodig.
+ */
+export async function copy(
+  db: Db,
+  node: NodeRow,
+  targetId: string,
+  ownerId: string,
+): Promise<NodeRow> {
+  if (node.kind === 'folder' && (await isDescendant(db, targetId, node.id))) {
+    throw badRequest('cycle', 'Een map kan niet in een eigen submap gekopieerd worden')
+  }
+
+  const taken = new Set(
+    (
+      await db
+        .select({ name: nodes.name })
+        .from(nodes)
+        .where(and(eq(nodes.parentId, targetId), isNull(nodes.deletedAt)))
+    ).map((row) => row.name),
+  )
+
+  return copyInto(db, node, targetId, nextFreeName(node.name, taken), ownerId)
+}
+
+async function copyInto(
+  db: Db,
+  source: NodeRow,
+  parentId: string,
+  name: string,
+  ownerId: string,
+): Promise<NodeRow> {
+  const [created] = await withNameConflict(name, () =>
+    db.insert(nodes).values({ parentId, kind: source.kind, name, ownerId }).returning(),
+  )
+  if (!created) throw conflict('name_taken', `Er bestaat daar al iets met de naam ${name}`)
+
+  if (source.kind === 'file' && source.currentVersionId) {
+    const [version] = await db
+      .select()
+      .from(fileVersions)
+      .where(eq(fileVersions.id, source.currentVersionId))
+    if (version) {
+      const [copied] = await db
+        .insert(fileVersions)
+        .values({
+          nodeId: created.id,
+          version: 1,
+          storageKey: version.storageKey,
+          size: version.size,
+          mime: version.mime,
+          checksum: version.checksum,
+          scanStatus: version.scanStatus,
+          createdBy: ownerId,
+        })
+        .returning()
+      await db.update(nodes).set({ currentVersionId: copied!.id }).where(eq(nodes.id, created.id))
+    }
+  }
+
+  if (source.kind === 'folder') {
+    const children = await db
+      .select()
+      .from(nodes)
+      .where(and(eq(nodes.parentId, source.id), isNull(nodes.deletedAt)))
+    for (const child of children) {
+      await copyInto(db, child, created.id, child.name, ownerId)
+    }
+  }
+
+  return created
+}
+
+/**
+ * Naar de prullenbak. De knoop en alles eronder krijgen een deleted_at; de
+ * inhoud blijft staan tot de prullenbak geleegd wordt.
+ */
+export async function trash(db: Db, node: NodeRow, actorId: string): Promise<number> {
+  if (node.parentId === null) throw forbidden('De hoofdmap kan niet verwijderd worden')
+
+  const rows = await db.execute<{ id: string }>(sql`
+    WITH RECURSIVE down AS (
+      SELECT id FROM nodes WHERE id = ${node.id} AND deleted_at IS NULL
+      UNION ALL
+      SELECT n.id FROM nodes n JOIN down d ON n.parent_id = d.id WHERE n.deleted_at IS NULL
+    )
+    UPDATE nodes
+       SET deleted_at = now(), deleted_by = ${actorId}
+     WHERE id IN (SELECT id FROM down)
+    RETURNING id
+  `)
+  return rows.length
+}
+
+export async function isDescendant(db: Db, candidate: string, ancestor: string): Promise<boolean> {
+  const rows = await db.execute<{ id: string }>(sql`
+    WITH RECURSIVE up AS (
+      SELECT id, parent_id FROM nodes WHERE id = ${candidate}
+      UNION ALL
+      SELECT n.id, n.parent_id FROM nodes n JOIN up u ON n.id = u.parent_id
+    )
+    SELECT id FROM up WHERE id = ${ancestor} LIMIT 1
+  `)
+  return rows.length > 0
+}
+
+type PostgresError = { code?: string; cause?: unknown }
+
+/**
+ * Unieke-indexschending op (parent_id, name): iets met die naam bestaat al.
+ * Drizzle verpakt de fout van de driver, dus we lopen de cause-keten af.
+ */
+function isNameConflict(error: unknown): boolean {
+  for (let current = error; current; current = (current as PostgresError).cause) {
+    if ((current as PostgresError).code === '23505') return true
+  }
+  return false
+}
+
+async function withNameConflict<T>(name: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run()
+  } catch (error) {
+    if (isNameConflict(error)) {
+      throw conflict('name_taken', `Er bestaat daar al iets met de naam ${name}`)
+    }
+    throw error
+  }
+}

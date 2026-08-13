@@ -4,7 +4,7 @@ import type { SessionUser } from '../auth/session.js'
 import { nodes } from '../db/schema.js'
 import { forbidden, notFound, unauthorized } from '../http/errors.js'
 import type { Policy } from '../http/route.js'
-import { requireLevel } from './permissions.js'
+import { browseLevel, requireLevel } from './permissions.js'
 
 /**
  * Wat een geslaagde policy oplevert. Handlers werken hiermee in plaats van met
@@ -64,6 +64,30 @@ export function onNode<In>(
       if (!node) throw notFound()
 
       const level = await requireLevel(app.db, session.user, node.id, required)
+      return { user: session.user, sessionId: session.sessionId, node, level }
+    },
+  }
+}
+
+/**
+ * Openen van een map om erdoorheen te lopen. Levert `level: null` op bij een
+ * doorgangsmap: zichtbaar op weg naar iets waar de gebruiker wel recht op
+ * heeft, maar verder leeg.
+ */
+export function onNodeBrowse<In>(
+  pick: (input: In) => string,
+): Policy<In, Authenticated & { node: NodeRow; level: PermissionLevel | null }> {
+  return {
+    async check({ app, session, input }) {
+      if (!session) throw unauthorized()
+      const [node] = await app.db
+        .select()
+        .from(nodes)
+        .where(and(eq(nodes.id, pick(input)), isNull(nodes.deletedAt)))
+        .limit(1)
+      if (!node) throw notFound()
+
+      const level = await browseLevel(app.db, session.user, node.id)
       return { user: session.user, sessionId: session.sessionId, node, level }
     },
   }
