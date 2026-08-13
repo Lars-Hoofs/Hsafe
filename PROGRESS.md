@@ -60,6 +60,12 @@ De redenatie staat in `docs/decisions.md`. Samenvatting:
 - [x] Hernoemen, verplaatsen, kopiëren, verwijderen (recursief, rechten-gecheckt)
 - [x] Audit log op elke mutatie
 
+### Nog open in fase 2
+
+- Mappen-upload (webkitdirectory) in de UI
+- Kopieren van grote mappen doet nu een query per knoop; zie de ponytail-notitie
+  in `apps/api/src/files/tree.ts`
+
 ## Fase 3 - Beheer
 
 - [ ] Gebruikersbeheer, uitnodigingen, wachtwoord-reset
@@ -92,10 +98,25 @@ De redenatie staat in `docs/decisions.md`. Samenvatting:
 - [ ] TOTP-2FA, recovery codes, admin kan afdwingen
 - [ ] Security headers, CSP, HSTS
 - [ ] ClamAV-profiel
-- [ ] Backup en restore gedocumenteerd en een keer echt getest
-- [ ] SECURITY.md met dreigingsmodel
-- [ ] Upgrade-pad en migratiebeleid
+- [x] Backup en restore gedocumenteerd en getest (`scripts/backup-restore-test.sh`)
+- [x] SECURITY.md met dreigingsmodel (bijwerken bij elke nieuwe fase)
+- [x] Upgrade-pad en migratiebeleid (`docs/upgrade.md`)
 - [ ] Volledige verificatiesuite op schone state
+
+## Stand van zaken op 14 augustus 2026
+
+Groen: `pnpm verify` (typecheck, lint, 64 tests, build, stub-scan) en
+`scripts/smoke.sh`, die de hele Docker-stack over TLS doorloopt: eerste
+beheerder, inloggen, map maken, uploaden, downloaden via de files-origin,
+verwijderen. Ook `scripts/backup-restore-test.sh` slaagt.
+
+Wat er nog niet is: Playwright-e2e (er is een config, geen specs), de hele
+fase 3 tot en met 7. De frontend kan bladeren, uploaden, downloaden, hernoemen
+en verwijderen; hij kent nog geen rechtenbeheer, prullenbak, versies,
+deellinks, zoeken of preview.
+
+Volgende stap bij hervatten: fase 3, te beginnen bij groepen en de rechten-UI,
+want die maakt het rechtenmodel dat er al ligt eindelijk bruikbaar.
 
 ## Openstaande vragen voor Lars
 
