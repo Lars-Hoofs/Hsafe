@@ -6,14 +6,24 @@ import type { Config } from './config.js'
 import type { Db } from './db/client.js'
 import { ensureCsrfCookie } from './http/csrf.js'
 import { errorHandler, registerRoutes, type AppContext } from './http/route.js'
+import { createUploadServer } from './files/uploads.js'
 import { authRoutes } from './routes/auth.js'
+import { downloadRoute, downloadUrlRoute } from './routes/downloads.js'
 import { nodeRoutes } from './routes/nodes.js'
+import { LocalStorage, type Storage } from './storage/storage.js'
 
-export async function buildApp(config: Config, db: Db): Promise<FastifyInstance> {
+export async function buildApp(
+  config: Config,
+  db: Db,
+  storage: Storage = new LocalStorage(config.STORAGE_PATH),
+): Promise<FastifyInstance> {
   const app = Fastify({
     logger: { level: config.NODE_ENV === 'test' ? 'silent' : 'info' },
     trustProxy: true,
     bodyLimit: 1024 * 1024,
+    // Ondertekende downloadtokens zitten in het pad en zijn langer dan de
+    // standaard 100 tekens die Fastify toestaat.
+    maxParamLength: 600,
   })
 
   await app.register(cookie, { secret: config.SESSION_SECRET })
@@ -44,7 +54,18 @@ export async function buildApp(config: Config, db: Db): Promise<FastifyInstance>
   app.get('/api/health', async () => ({ status: 'ok' }))
 
   const ctx: AppContext = { db, config }
-  registerRoutes(app, ctx, [...authRoutes, ...nodeRoutes])
+  registerRoutes(app, ctx, [...authRoutes, ...nodeRoutes, downloadUrlRoute, downloadRoute(storage)])
+
+  // tus praat zijn eigen protocol en leest de body zelf; Fastify moet er
+  // vanaf blijven. De autorisatie zit in de haken van de upload-server.
+  const uploads = createUploadServer(ctx, storage)
+  app.addContentTypeParser('application/offset+octet-stream', (_req, _payload, done) => done(null))
+  for (const url of ['/api/uploads', '/api/uploads/*']) {
+    app.all(url, (req, reply) => {
+      reply.hijack()
+      void uploads.handle(req.raw, reply.raw)
+    })
+  }
   errorHandler(app)
 
   return app

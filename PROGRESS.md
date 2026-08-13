@@ -54,11 +54,11 @@ De redenatie staat in `docs/decisions.md`. Samenvatting:
 ## Fase 2 - Bestanden en mappen
 
 - [x] Boomstructuur, unieke naam per map, path-normalisatie en traversal-tests
-- [~] Storage-abstractie, lokale driver, UUID-namen buiten webroot
-- [ ] Upload via tus, ook mappen-upload
-- [ ] Download via de app, `Content-Disposition: attachment`, files-origin
+- [x] Storage-abstractie, lokale driver, UUID-namen buiten webroot
+- [x] Upload via tus (mappen-upload volgt met de UI)
+- [x] Download via de app, `Content-Disposition: attachment`, files-origin
 - [x] Hernoemen, verplaatsen, kopiëren, verwijderen (recursief, rechten-gecheckt)
-- [ ] Audit log op elke mutatie
+- [x] Audit log op elke mutatie
 
 ## Fase 3 - Beheer
 
@@ -69,7 +69,7 @@ De redenatie staat in `docs/decisions.md`. Samenvatting:
 
 ## Fase 4 - Versies, prullenbak, worker
 
-- [ ] Versies bij overschrijven, terugzetten, downloaden
+- [~] Versies: nieuwe versie bij overschrijven werkt; terugzetten en downloaden nog niet
 - [ ] Retentiebeleid (aantal en ouderdom)
 - [ ] Prullenbak met herstel, automatisch legen, rechten-gefilterd
 - [ ] Worker: opruimtaken, thumbnails (afbeeldingen, PDF)
