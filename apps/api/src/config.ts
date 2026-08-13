@@ -48,7 +48,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const present = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== ''))
   const result = schema.safeParse(present)
   if (!result.success) {
-    const lines = result.error.issues.map((i) => `  ${i.path.join('.') || '(config)'}: ${i.message}`)
+    const lines = result.error.issues.map(
+      (i) => `  ${i.path.join('.') || '(config)'}: ${i.message}`,
+    )
     throw new Error(`Ongeldige configuratie:\n${lines.join('\n')}`)
   }
   return result.data

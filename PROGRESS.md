@@ -29,26 +29,26 @@ De redenatie staat in `docs/decisions.md`. Samenvatting:
 
 ## Fase 0 - Fundament
 
-- [ ] pnpm-workspace, root `package.json`, `make verify` / `pnpm verify`
-- [ ] TypeScript strict config, ESLint + Prettier
-- [ ] `apps/api`, `apps/web`, `packages/shared` skeletons
-- [ ] Postgres + Redis in `docker-compose.yml`, Caddy voor TLS en twee origins
-- [ ] `.env.example` met uitleg per variabele
-- [ ] Vitest + Playwright opgezet, één triviale test per laag groen
-- [ ] GitHub Actions: typecheck, lint, test, `docker compose build`, audit
-- [ ] LICENSE (AGPL-3.0), README skeleton, SECURITY.md skeleton
+- [x] pnpm-workspace, root `package.json`, `make verify` / `pnpm verify`
+- [x] TypeScript strict config, ESLint + Prettier
+- [x] `apps/api`, `apps/web`, `packages/shared` skeletons
+- [x] Postgres + Redis in `docker-compose.yml`, Caddy voor TLS en twee origins
+- [x] `.env.example` met uitleg per variabele
+- [x] Vitest + Playwright opgezet, één triviale test per laag groen
+- [x] GitHub Actions: typecheck, lint, test, `docker compose build`, audit
+- [x] LICENSE (AGPL-3.0), README skeleton, SECURITY.md skeleton
 
 ## Fase 1 - Identiteit en autorisatie
 
-- [ ] Drizzle-schema: users, groups, group_members, sessions, nodes, permissions, audit_log
-- [ ] Migraties + migratie-runner bij boot
-- [ ] Argon2id-hashing, wachtwoordbeleid
-- [ ] Sessies: httpOnly/Secure/SameSite cookie, server-side invalideerbaar
-- [ ] CSRF-bescherming op alle state-changing requests
-- [ ] Rate limiting en account lockout op login
-- [ ] Eerste-admin bootstrap zonder standaardwachtwoord
-- [ ] Centrale autorisatielaag: geen route zonder expliciete policy
-- [ ] Rechten-erving via recursieve CTE
+- [x] Drizzle-schema: users, groups, group_members, sessions, nodes, permissions, audit_log
+- [x] Migraties + migratie-runner bij boot
+- [x] Argon2id-hashing, wachtwoordbeleid
+- [x] Sessies: httpOnly/Secure/SameSite cookie, server-side invalideerbaar
+- [x] CSRF-bescherming op alle state-changing requests
+- [x] Rate limiting en account lockout op login
+- [x] Eerste-admin bootstrap zonder standaardwachtwoord
+- [x] Centrale autorisatielaag: geen route zonder expliciete policy
+- [x] Rechten-erving via recursieve CTE
 - [ ] IDOR-testsuite
 
 ## Fase 2 - Bestanden en mappen
