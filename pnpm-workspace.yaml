@@ -6,3 +6,4 @@ allowBuilds:
   esbuild: true
   msgpackr-extract: true
   "@node-rs/argon2": true
+  sharp: true

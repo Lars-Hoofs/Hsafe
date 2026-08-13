@@ -5,6 +5,7 @@ import Fastify, { type FastifyInstance } from 'fastify'
 import type { Config } from './config.js'
 import type { Db } from './db/client.js'
 import { ensureCsrfCookie } from './http/csrf.js'
+import { createJobs, type Jobs } from './jobs.js'
 import { createMailer } from './mail.js'
 import { errorHandler, registerRoutes, type AppContext } from './http/route.js'
 import { createUploadServer } from './files/uploads.js'
@@ -12,6 +13,7 @@ import { accountRoutes } from './routes/account.js'
 import { adminRoutes } from './routes/admin.js'
 import { authRoutes } from './routes/auth.js'
 import { permissionRoutes } from './routes/permissions.js'
+import { searchRoutes, thumbnailRoute } from './routes/search.js'
 import { shareRoutes } from './routes/shares.js'
 import { purgeRoute, trashRoutes } from './routes/trash.js'
 import { versionRoutes } from './routes/versions.js'
@@ -23,6 +25,7 @@ export async function buildApp(
   config: Config,
   db: Db,
   storage: Storage = new LocalStorage(config.STORAGE_PATH),
+  jobs?: Jobs,
 ): Promise<FastifyInstance> {
   const app = Fastify({
     logger: { level: config.NODE_ENV === 'test' ? 'silent' : 'info' },
@@ -62,7 +65,12 @@ export async function buildApp(
 
   app.get('/api/health', async () => ({ status: 'ok' }))
 
-  const ctx: AppContext = { db, config, mailer: createMailer(config) }
+  const ctx: AppContext = {
+    db,
+    config,
+    mailer: createMailer(config),
+    jobs: jobs ?? createJobs(config.REDIS_URL, (message) => app.log.warn(message)),
+  }
   registerRoutes(app, ctx, [
     ...authRoutes,
     ...accountRoutes,
@@ -71,6 +79,8 @@ export async function buildApp(
     ...permissionRoutes,
     ...versionRoutes,
     ...shareRoutes,
+    ...searchRoutes,
+    thumbnailRoute(storage),
     ...trashRoutes,
     purgeRoute(storage),
     downloadUrlRoute,

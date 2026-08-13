@@ -1,6 +1,7 @@
 import type { OutgoingHttpHeaders } from 'node:http'
 import type { FastifyInstance } from 'fastify'
 import { buildApp } from '../../src/app.js'
+import { LocalStorage } from '../../src/storage/storage.js'
 import { CSRF_COOKIE } from '../../src/auth/session.js'
 import { CSRF_HEADER } from '../../src/http/csrf.js'
 import { connect } from './db.js'
@@ -9,12 +10,25 @@ import { testConfig } from './config.js'
 export async function createTestApp() {
   const { sql, db } = connect()
   const config = testConfig(process.env.TEST_LOG ? { NODE_ENV: 'development' } : {})
-  const app = await buildApp(config, db)
+
+  // De tests draaien geen worker. De versies die de api zou aanmelden komen
+  // hier terecht, zodat een test ze desgewenst zelf kan verwerken.
+  const aangemeld: string[] = []
+  const storage = new LocalStorage(config.STORAGE_PATH)
+  const app = await buildApp(config, db, storage, {
+    async verwerkVersie(versionId) {
+      aangemeld.push(versionId)
+    },
+    async close() {},
+  })
+
   return {
     app,
     db,
     sql,
     config,
+    storage,
+    aangemeld,
     async close() {
       await app.close()
       await sql.end()

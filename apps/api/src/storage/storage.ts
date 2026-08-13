@@ -1,9 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, rename, rm, stat } from 'node:fs/promises'
+import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import type { Readable } from 'node:stream'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export type StoredBlob = {
   key: string
@@ -25,13 +27,23 @@ export interface Storage {
   read(key: string, range?: { start: number; end: number }): Readable
   size(key: string): Promise<number>
   remove(key: string): Promise<void>
+
+  /**
+   * Voorbeeldplaatjes staan apart van de originelen: ze zijn afgeleid, mogen
+   * weggegooid worden en worden opnieuw gemaakt als ze ontbreken.
+   */
+  putThumbnail(versionId: string, data: Buffer): Promise<void>
+  readThumbnail(versionId: string): Readable
+  hasThumbnail(versionId: string): Promise<boolean>
 }
 
 export class LocalStorage implements Storage {
   private readonly blobs: string
+  private readonly thumbs: string
 
   constructor(root: string) {
     this.blobs = join(resolve(root), 'blobs')
+    this.thumbs = join(resolve(root), 'thumbs')
   }
 
   /**
@@ -39,9 +51,7 @@ export class LocalStorage implements Storage {
    * enkele map miljoenen entries krijgt.
    */
   private pathFor(key: string): string {
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(key)) {
-      throw new Error(`Ongeldige opslagsleutel: ${key}`)
-    }
+    if (!UUID.test(key)) throw new Error(`Ongeldige opslagsleutel: ${key}`)
     return join(this.blobs, key.slice(0, 2), key.slice(2, 4), key)
   }
 
@@ -87,5 +97,29 @@ export class LocalStorage implements Storage {
 
   async remove(key: string): Promise<void> {
     await rm(this.pathFor(key), { force: true })
+  }
+
+  private thumbPathFor(versionId: string): string {
+    if (!UUID.test(versionId)) throw new Error(`Ongeldige versiesleutel: ${versionId}`)
+    return join(this.thumbs, versionId.slice(0, 2), `${versionId}.webp`)
+  }
+
+  async putThumbnail(versionId: string, data: Buffer): Promise<void> {
+    const path = this.thumbPathFor(versionId)
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, data)
+  }
+
+  readThumbnail(versionId: string): Readable {
+    return createReadStream(this.thumbPathFor(versionId))
+  }
+
+  async hasThumbnail(versionId: string): Promise<boolean> {
+    try {
+      await stat(this.thumbPathFor(versionId))
+      return true
+    } catch {
+      return false
+    }
   }
 }

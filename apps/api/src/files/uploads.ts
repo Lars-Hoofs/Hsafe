@@ -106,7 +106,8 @@ export function createUploadServer(ctx: AppContext, storage: Storage): Server {
       const blob = await storage.adopt(join(incoming, upload.id))
       await rm(join(incoming, `${upload.id}.json`), { force: true })
 
-      const node = await attachVersion(ctx, { parentId, name, userId, mime, blob })
+      const { node, versionId } = await attachVersion(ctx, { parentId, name, userId, mime, blob })
+      await ctx.jobs.verwerkVersie(versionId)
       await ctx.db.insert(auditLog).values({
         action: 'node.uploaded',
         actorId: userId,
@@ -176,5 +177,5 @@ async function attachVersion(
     .set({ currentVersionId: version!.id, updatedAt: new Date() })
     .where(eq(nodes.id, node.id))
 
-  return node
+  return { node, versionId: version!.id }
 }

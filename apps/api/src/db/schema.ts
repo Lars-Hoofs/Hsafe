@@ -133,6 +133,9 @@ export const fileVersions = pgTable(
       .$type<'skipped' | 'pending' | 'clean' | 'infected'>()
       .notNull()
       .default('skipped'),
+    textContent: text('text_content'),
+    indexedAt: timestamp('indexed_at', { withTimezone: true }),
+    hasThumbnail: boolean('has_thumbnail').notNull().default(false),
     createdAt: now(),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
   },

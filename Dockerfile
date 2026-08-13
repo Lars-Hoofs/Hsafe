@@ -22,6 +22,11 @@ RUN pnpm --filter @kluis/api build && pnpm --filter @kluis/web build
 
 FROM base AS api
 ENV NODE_ENV=production
+# poppler levert pdftotext en pdftoppm, voor het doorzoekbaar maken van pdf's
+# en het maken van voorbeeldplaatjes. sharp brengt libvips zelf mee.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends poppler-utils \
+ && rm -rf /var/lib/apt/lists/*
 # De workspace-indeling blijft staan: pnpm zet de pakketten van de api in
 # apps/api/node_modules, dus dist moet daarnaast liggen om ze te vinden.
 COPY --from=prod-deps /app/node_modules ./node_modules
