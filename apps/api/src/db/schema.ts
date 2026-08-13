@@ -1,0 +1,194 @@
+// Spiegelt migrations/*.sql. De SQL is de bron van waarheid; dit bestand geeft
+// de queries hun types. Bij een nieuwe migratie past dit bestand mee.
+import {
+  bigint,
+  bigserial,
+  boolean,
+  index,
+  inet,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core'
+
+const now = () => timestamp({ withTimezone: true }).notNull().defaultNow()
+
+export const users = pgTable('users', {
+  id: uuid().primaryKey().defaultRandom(),
+  email: text().notNull().unique(),
+  displayName: text('display_name').notNull(),
+  passwordHash: text('password_hash'),
+  isAdmin: boolean('is_admin').notNull().default(false),
+  isActive: boolean('is_active').notNull().default(true),
+  totpSecret: text('totp_secret'),
+  totpEnabled: boolean('totp_enabled').notNull().default(false),
+  authProvider: text('auth_provider').notNull().default('local'),
+  externalId: text('external_id'),
+  failedLogins: integer('failed_logins').notNull().default(0),
+  lockedUntil: timestamp('locked_until', { withTimezone: true }),
+  lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+  createdAt: now(),
+  updatedAt: now(),
+})
+
+export const recoveryCodes = pgTable('recovery_codes', {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  codeHash: text('code_hash').notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+})
+
+export const invitations = pgTable('invitations', {
+  id: uuid().primaryKey().defaultRandom(),
+  email: text().notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  isAdmin: boolean('is_admin').notNull().default(false),
+  invitedBy: uuid('invited_by').references(() => users.id, { onDelete: 'set null' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+  createdAt: now(),
+})
+
+export const passwordResets = pgTable('password_resets', {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull().unique(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+  createdAt: now(),
+})
+
+export const groups = pgTable('groups', {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull().unique(),
+  description: text().notNull().default(''),
+  createdAt: now(),
+})
+
+export const groupMembers = pgTable(
+  'group_members',
+  {
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => groups.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index('group_members_user_idx').on(t.userId)],
+)
+
+export const sessions = pgTable('sessions', {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull().unique(),
+  ip: inet(),
+  userAgent: text('user_agent'),
+  createdAt: now(),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+})
+
+export const nodes = pgTable('nodes', {
+  id: uuid().primaryKey().defaultRandom(),
+  parentId: uuid('parent_id'),
+  kind: text().$type<'folder' | 'file'>().notNull(),
+  name: text().notNull(),
+  ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
+  currentVersionId: uuid('current_version_id'),
+  createdAt: now(),
+  updatedAt: now(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  deletedBy: uuid('deleted_by').references(() => users.id, { onDelete: 'set null' }),
+})
+
+export const fileVersions = pgTable(
+  'file_versions',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    nodeId: uuid('node_id')
+      .notNull()
+      .references(() => nodes.id, { onDelete: 'cascade' }),
+    version: integer().notNull(),
+    storageKey: uuid('storage_key').notNull().unique(),
+    size: bigint({ mode: 'number' }).notNull(),
+    mime: text().notNull().default('application/octet-stream'),
+    checksum: text(),
+    scanStatus: text('scan_status')
+      .$type<'skipped' | 'pending' | 'clean' | 'infected'>()
+      .notNull()
+      .default('skipped'),
+    createdAt: now(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  },
+  (t) => [unique('file_versions_node_id_version_key').on(t.nodeId, t.version)],
+)
+
+export const permissions = pgTable(
+  'permissions',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    nodeId: uuid('node_id')
+      .notNull()
+      .references(() => nodes.id, { onDelete: 'cascade' }),
+    subjectType: text('subject_type').$type<'user' | 'group'>().notNull(),
+    subjectId: uuid('subject_id').notNull(),
+    level: text().$type<'viewer' | 'editor' | 'manager'>().notNull(),
+    createdAt: now(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    unique('permissions_node_id_subject_type_subject_id_key').on(
+      t.nodeId,
+      t.subjectType,
+      t.subjectId,
+    ),
+  ],
+)
+
+export const shareLinks = pgTable('share_links', {
+  id: uuid().primaryKey().defaultRandom(),
+  nodeId: uuid('node_id')
+    .notNull()
+    .references(() => nodes.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull().unique(),
+  passwordHash: text('password_hash'),
+  level: text().$type<'viewer' | 'editor'>().notNull().default('viewer'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  maxDownloads: integer('max_downloads'),
+  downloads: integer().notNull().default(0),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: now(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+})
+
+export const auditLog = pgTable('audit_log', {
+  id: bigserial({ mode: 'number' }).primaryKey(),
+  at: now(),
+  actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+  actorIp: inet('actor_ip'),
+  action: text().notNull(),
+  nodeId: uuid('node_id').references(() => nodes.id, { onDelete: 'set null' }),
+  detail: jsonb().notNull().default({}),
+})
+
+export const settings = pgTable('settings', {
+  key: text().primaryKey(),
+  value: jsonb().notNull(),
+})
+
+export const ROOT_NODE_ID = '00000000-0000-0000-0000-000000000001'

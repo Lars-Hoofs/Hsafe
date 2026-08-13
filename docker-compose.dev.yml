@@ -1,0 +1,25 @@
+# Alleen de infrastructuur voor lokale ontwikkeling. De api en web draai je zelf
+# met pnpm dev. Poorten wijken af van de productiestack zodat beide naast elkaar
+# kunnen draaien.
+name: kluis-dev
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: kluis
+      POSTGRES_PASSWORD: kluis
+      POSTGRES_DB: kluis
+    ports: ['5434:5432']
+    volumes: ['db:/var/lib/postgresql/data']
+
+  redis:
+    image: redis:8-alpine
+    ports: ['6380:6379']
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ['8025:8025', '1025:1025']
+
+volumes:
+  db:

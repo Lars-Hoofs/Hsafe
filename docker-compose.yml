@@ -1,0 +1,115 @@
+name: kluis
+
+x-app-env: &app-env
+  NODE_ENV: production
+  APP_ORIGIN: https://${APP_HOST}
+  FILES_ORIGIN: https://${FILES_HOST}
+  DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+  REDIS_URL: redis://redis:6379
+  SESSION_SECRET: ${SESSION_SECRET}
+  SIGNED_URL_SECRET: ${SIGNED_URL_SECRET}
+  STORAGE_PATH: ${STORAGE_PATH}
+  MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES}
+  TRASH_RETENTION_DAYS: ${TRASH_RETENTION_DAYS}
+  VERSION_RETENTION_COUNT: ${VERSION_RETENTION_COUNT}
+  VERSION_RETENTION_DAYS: ${VERSION_RETENTION_DAYS}
+  SMTP_URL: ${SMTP_URL}
+  MAIL_FROM: ${MAIL_FROM}
+  REQUIRE_TOTP: ${REQUIRE_TOTP}
+  CLAMAV_HOST: ${CLAMAV_HOST}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--save', '60', '1', '--appendonly', 'no']
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    environment: *app-env
+    volumes:
+      - files:${STORAGE_PATH}
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    build:
+      context: .
+      target: api
+    command: ['node', 'dist/worker.js']
+    restart: unless-stopped
+    environment: *app-env
+    volumes:
+      - files:${STORAGE_PATH}
+    depends_on:
+      api: { condition: service_healthy }
+
+  caddy:
+    build:
+      context: .
+      target: caddy
+    restart: unless-stopped
+    environment:
+      APP_HOST: ${APP_HOST}
+      FILES_HOST: ${FILES_HOST}
+      ACME_EMAIL: ${ACME_EMAIL}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api: { condition: service_healthy }
+
+  clamav:
+    image: clamav/clamav:1.5
+    profiles: ['clamav']
+    restart: unless-stopped
+    volumes:
+      - clamav:/var/lib/clamav
+    healthcheck:
+      test: ['CMD', 'clamdcheck']
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
+
+volumes:
+  db:
+  redis:
+  files:
+  caddy-data:
+  caddy-config:
+  clamav:

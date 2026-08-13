@@ -1,0 +1,17 @@
+{
+  "name": "@kluis/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "echo no tests",
+    "build": "echo no build"
+  },
+  "dependencies": {
+    "zod": "4.4.3"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "name": "@kluis/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsup"
+  },
+  "dependencies": {
+    "@fastify/cookie": "11.1.2",
+    "@fastify/helmet": "13.1.0",
+    "@fastify/rate-limit": "11.2.0",
+    "@node-rs/argon2": "2.0.2",
+    "@tus/file-store": "2.1.1",
+    "@tus/server": "2.4.3",
+    "bullmq": "6.1.0",
+    "drizzle-orm": "0.45.2",
+    "fastify": "5.11.3",
+    "ioredis": "6.0.0",
+    "postgres": "3.4.9",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "26.2.0",
+    "drizzle-kit": "0.31.10",
+    "tsup": "8.5.1",
+    "tsx": "4.23.12",
+    "vitest": "4.1.10"
+  }
+}

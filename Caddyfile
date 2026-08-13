@@ -1,0 +1,40 @@
+{
+	email {$ACME_EMAIL}
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+# App-origin: SPA plus API. Hier leeft het sessiecookie.
+{$APP_HOST} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+		header {
+			Strict-Transport-Security "max-age=31536000; includeSubDomains"
+			X-Content-Type-Options nosniff
+			Referrer-Policy same-origin
+			Cross-Origin-Opener-Policy same-origin
+		}
+	}
+}
+
+# Files-origin: uitsluitend bestandsinhoud, via kortlevende ondertekende URL's.
+# Geen cookies, geen app. Zie SECURITY.md voor waarom dit een aparte host is.
+{$FILES_HOST} {
+	encode zstd gzip
+	reverse_proxy api:3000
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+}
