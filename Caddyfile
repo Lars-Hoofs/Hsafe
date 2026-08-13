@@ -1,4 +1,6 @@
 {
+	# Compose zorgt dat dit nooit leeg is; een kale email-regel laat Caddy niet
+	# starten. Zie docker-compose.yml.
 	email {$ACME_EMAIL}
 	servers {
 		trusted_proxies static private_ranges

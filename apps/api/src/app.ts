@@ -21,9 +21,11 @@ export async function buildApp(
     logger: { level: config.NODE_ENV === 'test' ? 'silent' : 'info' },
     trustProxy: true,
     bodyLimit: 1024 * 1024,
-    // Ondertekende downloadtokens zitten in het pad en zijn langer dan de
-    // standaard 100 tekens die Fastify toestaat.
-    maxParamLength: 600,
+    routerOptions: {
+      // Ondertekende downloadtokens zitten in het pad en zijn langer dan de
+      // standaard 100 tekens die Fastify toestaat.
+      maxParamLength: 600,
+    },
   })
 
   await app.register(cookie, { secret: config.SESSION_SECRET })

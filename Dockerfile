@@ -22,10 +22,19 @@ RUN pnpm --filter @kluis/api build && pnpm --filter @kluis/web build
 
 FROM base AS api
 ENV NODE_ENV=production
+# De workspace-indeling blijft staan: pnpm zet de pakketten van de api in
+# apps/api/node_modules, dus dist moet daarnaast liggen om ze te vinden.
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=prod-deps /app/apps/api/node_modules ./apps/api/node_modules
-COPY --from=build /app/apps/api/dist ./dist
-COPY --from=build /app/apps/api/migrations ./migrations
+COPY --from=build /app/apps/api/dist ./apps/api/dist
+COPY --from=build /app/apps/api/migrations ./apps/api/migrations
+
+# Het opslagvolume wordt hier gemount; zonder deze map vooraf maakt Docker hem
+# aan als root en kan de container er niet in schrijven.
+ARG STORAGE_PATH=/var/lib/kluis/data
+RUN mkdir -p "$STORAGE_PATH" && chown -R node:node "$STORAGE_PATH"
+
+WORKDIR /app/apps/api
 USER node
 EXPOSE 3000
 CMD ["node", "dist/server.js"]
