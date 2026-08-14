@@ -24,6 +24,14 @@
 		root * /srv/web
 		try_files {path} /index.html
 		file_server
+
+		# De bestandsnamen onder /assets bevatten een hash van de inhoud, dus die
+		# mogen eeuwig in de cache. index.html juist niet: die verwijst naar die
+		# namen, en een gecachte index.html laat een browser na een nieuwe versie
+		# naar bestanden zoeken die er niet meer zijn.
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		header /index.html Cache-Control "no-store"
+
 		header {
 			Strict-Transport-Security "max-age=31536000; includeSubDomains"
 			X-Content-Type-Options nosniff

@@ -52,7 +52,7 @@ type Response = {
 let ipCounter = 0
 const nextIp = () => `10.${(++ipCounter >> 16) % 256}.${(ipCounter >> 8) % 256}.${ipCounter % 256}`
 
-export function client(app: FastifyInstance, origin = 'https://app.localhost', ip = nextIp()) {
+export function client(app: FastifyInstance, origin = 'https://app.kluis.localhost', ip = nextIp()) {
   const cookies = new Map<string, string>()
 
   function remember(header: string | string[] | undefined) {

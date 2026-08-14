@@ -40,7 +40,7 @@ async function upload(c: Client, parentId: string, filename: string, content: st
   })
   if (created.status !== 201) return { created, patched: null }
 
-  const path = new URL(String(created.headers.location), 'https://app.localhost').pathname
+  const path = new URL(String(created.headers.location), 'https://app.kluis.localhost').pathname
   const patched = await c.request('PATCH', path, {
     body: content,
     headers: {

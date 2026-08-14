@@ -43,7 +43,7 @@ async function upload(
   if (created.status !== 201) return { created, patched: null }
 
   const location = String(created.headers.location)
-  const path = new URL(location, 'https://app.localhost').pathname
+  const path = new URL(location, 'https://app.kluis.localhost').pathname
 
   const patched = await c.request('PATCH', path, {
     body: content,
@@ -124,7 +124,7 @@ describe('uploaden', () => {
         'upload-metadata': metadata({ parentId: map.id, filename: 'half.txt' }),
       },
     })
-    const path = new URL(String(created.headers.location), 'https://app.localhost').pathname
+    const path = new URL(String(created.headers.location), 'https://app.kluis.localhost').pathname
 
     const kaper = await loginAs(harness.app, indringer)
     const response = await kaper.request('PATCH', path, {
@@ -155,7 +155,7 @@ describe('downloaden', () => {
 
     const { response } = await uploadEnPakUrl(c, map.id, false)
     const { url } = response.body as { url: string }
-    expect(url.startsWith('https://files.localhost/d/')).toBe(true)
+    expect(url.startsWith('https://files.kluis.localhost/d/')).toBe(true)
   })
 
   it('levert de inhoud op de files-origin met een attachment-header', async () => {
@@ -169,7 +169,7 @@ describe('downloaden', () => {
     const inhoud = await harness.app.inject({
       method: 'GET',
       url: new URL(url).pathname,
-      headers: { host: 'files.localhost' },
+      headers: { host: 'files.kluis.localhost' },
     })
     expect(inhoud.statusCode).toBe(200)
     expect(inhoud.body).toBe('hallo kluis')
@@ -188,7 +188,7 @@ describe('downloaden', () => {
     const inhoud = await harness.app.inject({
       method: 'GET',
       url: new URL(url).pathname,
-      headers: { host: 'app.localhost' },
+      headers: { host: 'app.kluis.localhost' },
     })
     expect(inhoud.statusCode).toBe(404)
   })
@@ -205,7 +205,7 @@ describe('downloaden', () => {
     const inhoud = await harness.app.inject({
       method: 'GET',
       url: geknoeid,
-      headers: { host: 'files.localhost' },
+      headers: { host: 'files.kluis.localhost' },
     })
     expect(inhoud.statusCode).toBe(404)
   })
@@ -233,7 +233,7 @@ describe('downloaden', () => {
     const deel = await harness.app.inject({
       method: 'GET',
       url: new URL(url).pathname,
-      headers: { host: 'files.localhost', range: 'bytes=0-4' },
+      headers: { host: 'files.kluis.localhost', range: 'bytes=0-4' },
     })
     expect(deel.statusCode).toBe(206)
     expect(deel.body).toBe('hallo')

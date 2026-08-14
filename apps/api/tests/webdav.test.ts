@@ -185,7 +185,7 @@ describe('schrijven', () => {
 
     const verplaatst = await dav('MOVE', '/dav/Documenten/brief.txt', {
       auth,
-      headers: { destination: 'https://app.localhost/dav/Archief/oude-brief.txt' },
+      headers: { destination: 'https://app.kluis.localhost/dav/Archief/oude-brief.txt' },
     })
     expect(verplaatst.statusCode).toBe(201)
 
@@ -202,7 +202,7 @@ describe('schrijven', () => {
 
     const gekopieerd = await dav('COPY', '/dav/Documenten/brief.txt', {
       auth,
-      headers: { destination: 'https://app.localhost/dav/Archief/kopie.txt' },
+      headers: { destination: 'https://app.kluis.localhost/dav/Archief/kopie.txt' },
     })
     expect(gekopieerd.statusCode).toBe(201)
     expect((await dav('GET', '/dav/Archief/kopie.txt', { auth })).body).toBe('inhoud')

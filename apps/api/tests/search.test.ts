@@ -43,7 +43,7 @@ async function upload(
       'upload-metadata': metadata({ parentId, filename, filetype }),
     },
   })
-  const path = new URL(String(created.headers.location), 'https://app.localhost').pathname
+  const path = new URL(String(created.headers.location), 'https://app.kluis.localhost').pathname
   await c.request('PATCH', path, {
     body: content,
     headers: {

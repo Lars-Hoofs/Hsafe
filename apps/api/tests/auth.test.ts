@@ -168,7 +168,7 @@ describe('csrf', () => {
     const response = await harness.app.inject({
       method: 'POST',
       url: '/api/setup',
-      headers: { origin: 'https://app.localhost', cookie: `kluis_csrf=${csrf}` },
+      headers: { origin: 'https://app.kluis.localhost', cookie: `kluis_csrf=${csrf}` },
       payload: admin,
     })
     expect(response.statusCode).toBe(403)

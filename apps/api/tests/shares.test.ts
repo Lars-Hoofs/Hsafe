@@ -33,7 +33,7 @@ async function upload(c: Client, parentId: string, filename: string, content: st
       'upload-metadata': metadata({ parentId, filename, filetype: 'text/plain' }),
     },
   })
-  const path = new URL(String(created.headers.location), 'https://app.localhost').pathname
+  const path = new URL(String(created.headers.location), 'https://app.kluis.localhost').pathname
   await c.request('PATCH', path, {
     body: content,
     headers: {
@@ -129,7 +129,7 @@ describe('een link gebruiken', () => {
     const inhoud = await harness.app.inject({
       method: 'GET',
       url: new URL((link.body as { url: string }).url).pathname,
-      headers: { host: 'files.localhost' },
+      headers: { host: 'files.kluis.localhost' },
     })
     expect(inhoud.body).toBe('inhoud om te delen')
   })
@@ -264,7 +264,7 @@ describe('uploaden via een deellink', () => {
     })
     if (created.status !== 201) return { created, patched: null }
 
-    const path = new URL(String(created.headers.location), 'https://app.localhost').pathname
+    const path = new URL(String(created.headers.location), 'https://app.kluis.localhost').pathname
     const patched = await b.request('PATCH', path, {
       body: content,
       headers: {

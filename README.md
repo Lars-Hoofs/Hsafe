@@ -26,7 +26,10 @@ $EDITOR .env              # zet APP_HOST, FILES_HOST en ACME_EMAIL
 docker compose up -d
 ```
 
-Caddy regelt TLS automatisch. Zet je bewerken in de browser aan, dan komt daar een derde record bij; zie `docs/office.md`. Ga daarna naar `https://<APP_HOST>/setup` om de
+Caddy regelt TLS automatisch. Zet je bewerken in de browser aan, dan komt daar
+een derde record bij; zie `docs/office.md`. Houd die namen onder hetzelfde
+domein, dus `app.example.org` en `files.example.org` en niet twee losse
+domeinen. Ga daarna naar `https://<APP_HOST>/setup` om de
 eerste beheerder aan te maken. Die pagina werkt eenmalig en sluit zichzelf zodra
 er een gebruiker bestaat; er is geen standaardwachtwoord.
 
@@ -38,7 +41,7 @@ komen, dan is elk geupload HTML- of SVG-bestand een stored-XSS met toegang tot
 de sessie van iedereen die het opent. Beide records wijzen naar dezelfde
 machine. Zie `SECURITY.md`.
 
-Lokaal werken `app.localhost` en `files.localhost` met het interne
+Lokaal werken `app.kluis.localhost` en `files.kluis.localhost` met het interne
 certificaat van Caddy.
 
 ### Virusscan (optioneel)

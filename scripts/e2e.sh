@@ -16,8 +16,8 @@ cleanup() {
 trap cleanup EXIT
 
 cat > "$ENV_FILE" <<EOF2
-APP_HOST=app.localhost
-FILES_HOST=files.localhost
+APP_HOST=app.kluis.localhost
+FILES_HOST=files.kluis.localhost
 ACME_EMAIL=
 SESSION_SECRET=$(openssl rand -base64 48)
 SIGNED_URL_SECRET=$(openssl rand -base64 48)
@@ -43,13 +43,13 @@ echo "e2e: bouwen en starten"
 
 echo "e2e: wachten tot Caddy antwoordt"
 for _ in $(seq 1 60); do
-  status=$(curl -sS -k -o /dev/null -w '%{http_code}' --resolve 'app.localhost:443:127.0.0.1' \
-    https://app.localhost/api/health || true)
+  status=$(curl -sS -k -o /dev/null -w '%{http_code}' --resolve 'app.kluis.localhost:443:127.0.0.1' \
+    https://app.kluis.localhost/api/health || true)
   [ "$status" = "200" ] && break
   sleep 1
 done
 
 echo "e2e: Playwright"
-E2E_BASE_URL=https://app.localhost pnpm exec playwright test "$@"
+E2E_BASE_URL=https://app.kluis.localhost pnpm exec playwright test "$@"
 
 echo "e2e: geslaagd"

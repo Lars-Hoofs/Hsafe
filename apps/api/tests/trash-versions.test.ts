@@ -38,7 +38,7 @@ async function upload(c: Client, parentId: string, filename: string, content: st
       'upload-metadata': metadata({ parentId, filename, filetype: 'text/plain' }),
     },
   })
-  const path = new URL(String(created.headers.location), 'https://app.localhost').pathname
+  const path = new URL(String(created.headers.location), 'https://app.kluis.localhost').pathname
   await c.request('PATCH', path, {
     body: content,
     headers: {
@@ -62,7 +62,7 @@ async function inhoudVan(c: Client, bestandId: string, versionId?: string): Prom
   const response = await harness.app.inject({
     method: 'GET',
     url: new URL(url).pathname,
-    headers: { host: 'files.localhost' },
+    headers: { host: 'files.kluis.localhost' },
   })
   return response.body
 }

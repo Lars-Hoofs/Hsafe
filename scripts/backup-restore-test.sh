@@ -21,8 +21,8 @@ cleanup() {
 trap cleanup EXIT
 
 cat > "$ENV_FILE" <<EOF
-APP_HOST=app.localhost
-FILES_HOST=files.localhost
+APP_HOST=app.kluis.localhost
+FILES_HOST=files.kluis.localhost
 ACME_EMAIL=
 SESSION_SECRET=$(openssl rand -base64 48)
 SIGNED_URL_SECRET=$(openssl rand -base64 48)
@@ -48,9 +48,9 @@ csrf() { awk '/kluis_csrf/ { print $7 }' "$JAR" | tail -1; }
 app() {
   local method=$1 path=$2
   shift 2
-  curl -sS -k --resolve 'app.localhost:443:127.0.0.1' -b "$JAR" -c "$JAR" -X "$method" \
-    -H 'origin: https://app.localhost' -H "x-csrf-token: $(csrf)" \
-    "https://app.localhost${path}" "$@"
+  curl -sS -k --resolve 'app.kluis.localhost:443:127.0.0.1' -b "$JAR" -c "$JAR" -X "$method" \
+    -H 'origin: https://app.kluis.localhost' -H "x-csrf-token: $(csrf)" \
+    "https://app.kluis.localhost${path}" "$@"
 }
 
 json() {
@@ -87,7 +87,7 @@ META="parentId $(printf '%s' "$MAP" | base64),filename $(printf 'bewaren.txt' | 
 LOCATIE=$(app POST /api/uploads -D - -o /dev/null -H 'tus-resumable: 1.0.0' \
   -H "upload-length: $(wc -c < "$PAYLOAD" | tr -d ' ')" -H "upload-metadata: $META" \
   | awk 'tolower($1) == "location:" { print $2 }' | tr -d '\r')
-app PATCH "${LOCATIE#https://app.localhost}" -H 'tus-resumable: 1.0.0' -H 'upload-offset: 0' \
+app PATCH "${LOCATIE#https://app.kluis.localhost}" -H 'tus-resumable: 1.0.0' -H 'upload-offset: 0' \
   -H 'content-type: application/offset+octet-stream' --data-binary "@$PAYLOAD" > /dev/null
 rm -f "$PAYLOAD"
 
@@ -110,7 +110,7 @@ BESTAND=$(app GET "/api/nodes/$MAP" | node -e 'let s="";process.stdin.on("data",
 test -n "$BESTAND"
 
 URL=$(app GET "/api/nodes/$BESTAND/download-url" | json url)
-TERUG=$(curl -sS -k --resolve 'files.localhost:443:127.0.0.1' "$URL")
+TERUG=$(curl -sS -k --resolve 'files.kluis.localhost:443:127.0.0.1' "$URL")
 test "$TERUG" = "$INHOUD"
 
 echo "backuptest: geslaagd, database en bestanden zijn terug"

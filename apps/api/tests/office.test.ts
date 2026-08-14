@@ -80,7 +80,7 @@ describe('met Document Server', () => {
     const { sql, db } = connect()
     const app = await buildApp(
       testConfig({
-        ONLYOFFICE_URL: 'https://app.localhost/onlyoffice',
+        ONLYOFFICE_URL: 'https://app.kluis.localhost/onlyoffice',
         ONLYOFFICE_JWT_SECRET: 'gedeeld geheim',
       }),
       db,

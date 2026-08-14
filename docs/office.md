@@ -17,6 +17,17 @@ hij op de wortel van zijn host staat en vraagt zijn eigen bestanden op als
 `/web-apps/...`, zonder voorvoegsel. Zet je hem achter een pad, dan krijgt hij
 daar de SPA van Kluis terug en blijft de editor eeuwig laden.
 
+**Die drie hostnamen moeten onder hetzelfde registreerbare domein vallen.** Dus
+`app.example.org`, `files.example.org` en `office.example.org`, en niet drie
+losse domeinen. De editor draait in een iframe; hoort die bij een ander domein,
+dan ziet de browser hem als een derde partij en blokkeert hij daar de opslag.
+De editor blijft dan hangen op zijn laadskelet, zonder foutmelding.
+
+Dat is ook waarom de voorbeeldconfiguratie lokaal `app.kluis.localhost`
+gebruikt en niet `app.localhost`: bij dat laatste telt `localhost` als
+topniveaudomein, en dan zijn `app.localhost` en `office.localhost` twee
+verschillende sites.
+
 De `--build` is nodig omdat de Caddy-configuratie in het image zit.
 
 Reken op ongeveer 4 GB geheugen extra en een image van een paar gigabyte.
