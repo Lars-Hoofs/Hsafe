@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, ApiError, opgemaakt } from '../api.js'
+import { api, ApiError, grootte, opgemaakt } from '../api.js'
 
 type Beheerder = {
   id: string
@@ -9,6 +9,8 @@ type Beheerder = {
   isActive: boolean
   totpEnabled: boolean
   lastLoginAt: string | null
+  quotaBytes: number | null
+  usedBytes: number
 }
 
 type Uitnodiging = { id: string; email: string; isAdmin: boolean; expiresAt: string }
@@ -62,6 +64,7 @@ export function Beheer() {
 function Gebruikers() {
   const [users, setUsers] = useState<Beheerder[]>([])
   const [uitnodigingen, setUitnodigingen] = useState<Uitnodiging[]>([])
+  const [standaardQuotum, setStandaardQuotum] = useState(0)
   const [email, setEmail] = useState('')
   const [alsBeheerder, setAlsBeheerder] = useState(false)
   const [link, setLink] = useState<string | null>(null)
@@ -69,10 +72,13 @@ function Gebruikers() {
 
   const laden = () =>
     api
-      .get<{ users: Beheerder[]; invitations: Uitnodiging[] }>('/api/admin/users')
+      .get<{ users: Beheerder[]; invitations: Uitnodiging[]; defaultQuotaBytes: number }>(
+        '/api/admin/users',
+      )
       .then((antwoord) => {
         setUsers(antwoord.users)
         setUitnodigingen(antwoord.invitations)
+        setStandaardQuotum(antwoord.defaultQuotaBytes)
       })
 
   useEffect(() => {
@@ -137,6 +143,7 @@ function Gebruikers() {
             <th>Naam</th>
             <th>E-mail</th>
             <th>Rol</th>
+            <th>Opslag</th>
             <th>Laatst aangemeld</th>
             <th />
           </tr>
@@ -154,6 +161,29 @@ function Gebruikers() {
                 ]
                   .filter(Boolean)
                   .join(', ')}
+              </td>
+              <td className="size">
+                {grootte(user.usedBytes)}
+                {' van '}
+                {(user.quotaBytes ?? standaardQuotum) === 0
+                  ? 'onbeperkt'
+                  : grootte(user.quotaBytes ?? standaardQuotum)}
+                <button
+                  className="link"
+                  onClick={() => {
+                    const antwoord = prompt(
+                      'Quotum in GB. Leeg laat de standaard gelden, 0 is onbeperkt.',
+                      user.quotaBytes === null ? '' : String(user.quotaBytes / 1000 ** 3),
+                    )
+                    if (antwoord === null) return
+                    const quotaBytes =
+                      antwoord.trim() === '' ? null : Math.round(Number(antwoord) * 1000 ** 3)
+                    if (quotaBytes !== null && !Number.isFinite(quotaBytes)) return
+                    void probeer(() => api.patch(`/api/admin/users/${user.id}`, { quotaBytes }))
+                  }}
+                >
+                  wijzigen
+                </button>
               </td>
               <td className="when">
                 {user.lastLoginAt ? opgemaakt.format(new Date(user.lastLoginAt)) : 'nooit'}

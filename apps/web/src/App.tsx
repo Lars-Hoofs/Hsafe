@@ -25,9 +25,10 @@ export function App() {
   useEffect(() => {
     void (async () => {
       try {
-        const { user, mustSetUpTotp } = await api.get<{ user: User; mustSetUpTotp: boolean }>(
-          '/api/auth/me',
-        )
+        const { user, mustSetUpTotp } = await api.get<{
+          user: User
+          mustSetUpTotp: boolean
+        }>('/api/auth/me')
         setStand(mustSetUpTotp ? { fase: 'tweefactor', user } : { fase: 'binnen', user })
       } catch (probleem) {
         if (!(probleem instanceof ApiError) || probleem.status !== 401) return

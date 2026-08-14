@@ -123,6 +123,8 @@ export type SearchResult = {
   mime: string | null
 }
 
+export type Ruimte = { used: number; quota: number; unlimited: boolean }
+
 export type Directory = {
   users: { id: string; displayName: string }[]
   groups: { id: string; name: string }[]

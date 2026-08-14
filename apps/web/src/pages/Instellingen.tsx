@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { api, ApiError, type User } from '../api.js'
+import { useEffect, useState } from 'react'
+import { api, ApiError, grootte, type Ruimte, type User } from '../api.js'
 
 export function Instellingen({ user }: { user: User }) {
   return (
@@ -15,10 +15,39 @@ export function Instellingen({ user }: { user: User }) {
       <main className="smal">
         <h1>{user.displayName}</h1>
         <p className="uitleg">{user.email}</p>
+        <Opslag />
         <Wachtwoord />
         <Tweefactor user={user} />
       </main>
     </>
+  )
+}
+
+function Opslag() {
+  const [ruimte, setRuimte] = useState<Ruimte | null>(null)
+
+  useEffect(() => {
+    void api
+      .get<{ storage: Ruimte }>('/api/auth/me')
+      .then((antwoord) => setRuimte(antwoord.storage))
+      .catch(() => setRuimte(null))
+  }, [])
+
+  if (!ruimte) return null
+
+  return (
+    <section>
+      <h2>Opslag</h2>
+      <p>
+        {grootte(ruimte.used)} in gebruik
+        {ruimte.unlimited ? ', zonder limiet' : ` van ${grootte(ruimte.quota)}`}
+      </p>
+      {!ruimte.unlimited && (
+        <progress value={ruimte.used} max={ruimte.quota}>
+          {Math.round((ruimte.used / ruimte.quota) * 100)}%
+        </progress>
+      )}
+    </section>
   )
 }
 

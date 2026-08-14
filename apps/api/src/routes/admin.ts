@@ -26,9 +26,22 @@ const listUsers = defineRoute({
         totpEnabled: users.totpEnabled,
         lastLoginAt: users.lastLoginAt,
         createdAt: users.createdAt,
+        quotaBytes: users.quotaBytes,
       })
       .from(users)
       .orderBy(users.displayName)
+
+    // Verbruik per gebruiker, elke opslagsleutel een keer geteld.
+    const verbruik = new Map(
+      (
+        await app.db.execute<{ created_by: string; bytes: string }>(sql`
+          SELECT created_by, sum(size)::text AS bytes
+            FROM (SELECT DISTINCT ON (created_by, storage_key) created_by, storage_key, size
+                    FROM file_versions WHERE created_by IS NOT NULL) AS uniek
+           GROUP BY created_by
+        `)
+      ).map((row) => [row.created_by, Number(row.bytes)]),
+    )
 
     const open = await app.db
       .select({
@@ -40,7 +53,11 @@ const listUsers = defineRoute({
       .from(invitations)
       .where(sql`${invitations.acceptedAt} IS NULL AND ${invitations.expiresAt} > now()`)
 
-    return { users: rows, invitations: open }
+    return {
+      users: rows.map((row) => ({ ...row, usedBytes: verbruik.get(row.id) ?? 0 })),
+      invitations: open,
+      defaultQuotaBytes: app.config.DEFAULT_QUOTA_BYTES,
+    }
   },
 })
 
@@ -100,6 +117,8 @@ const updateUser = defineRoute({
     displayName: z.string().min(1).max(200).optional(),
     isAdmin: z.boolean().optional(),
     isActive: z.boolean().optional(),
+    // Null zet de gebruiker terug op het standaardquotum, nul is onbeperkt.
+    quotaBytes: z.number().int().nonnegative().nullable().optional(),
   }),
   async handler({ input, extra, app, req }) {
     // Een beheerder die zichzelf zijn rechten afneemt of zijn account sluit,

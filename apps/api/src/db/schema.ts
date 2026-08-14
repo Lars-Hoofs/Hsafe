@@ -29,6 +29,7 @@ export const users = pgTable('users', {
   totpEnabled: boolean('totp_enabled').notNull().default(false),
   authProvider: text('auth_provider').notNull().default('local'),
   externalId: text('external_id'),
+  quotaBytes: bigint('quota_bytes', { mode: 'number' }),
   failedLogins: integer('failed_logins').notNull().default(0),
   lockedUntil: timestamp('locked_until', { withTimezone: true }),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),

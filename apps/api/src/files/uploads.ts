@@ -9,6 +9,7 @@ import { resolveSession, SESSION_COOKIE } from '../auth/session.js'
 import { hashToken } from '../auth/tokens.js'
 import { resolveShare, verifyGrant, withinShare } from './share.js'
 import { requireLevel } from '../authz/permissions.js'
+import { pastErnog } from './quota.js'
 import { auditLog, fileVersions, nodes } from '../db/schema.js'
 import type { AppContext } from '../http/route.js'
 import type { Storage } from '../storage/storage.js'
@@ -44,6 +45,16 @@ export function createUploadServer(ctx: AppContext, storage: Storage): Server {
     const session = token ? await resolveSession(ctx.db, token) : null
     if (!session) throw tusError(401, 'Niet ingelogd')
     return session
+  }
+
+  /**
+   * Weigert de upload voor hij begint als hij niet meer bij het quotum past.
+   * Bij een upload via een deellink telt hij mee bij wie de link maakte: die
+   * heeft de ruimte weggegeven, niet de bezoeker.
+   */
+  async function bewaakQuota(userId: string, bytes: number) {
+    if (await pastErnog(ctx.db, userId, bytes, ctx.config.DEFAULT_QUOTA_BYTES)) return
+    throw tusError(413, 'Hiervoor is niet genoeg opslagruimte meer')
   }
 
   const server = new Server({
@@ -119,6 +130,7 @@ export function createUploadServer(ctx: AppContext, storage: Storage): Server {
           throw tusError(404, 'Doelmap bestaat niet')
         })
 
+        await bewaakQuota(resolved.share.createdBy, upload.size ?? 0)
         return {
           metadata: { ...upload.metadata, filename: name, userId: resolved.share.createdBy },
         }
@@ -128,6 +140,7 @@ export function createUploadServer(ctx: AppContext, storage: Storage): Server {
       await requireLevel(ctx.db, session.user, parent.id, 'editor').catch(() => {
         throw tusError(404, 'Doelmap bestaat niet')
       })
+      await bewaakQuota(session.user.id, upload.size ?? 0)
 
       return { metadata: { ...upload.metadata, filename: name, userId: session.user.id } }
     },

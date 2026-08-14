@@ -5,6 +5,7 @@ import { hashPassword, verifyPassword } from '../auth/password.js'
 import { createSession, revokeAllSessions, revokeSession, SESSION_COOKIE } from '../auth/session.js'
 import { generateToken } from '../auth/tokens.js'
 import { signChallenge } from '../auth/totp.js'
+import { ruimteVan } from '../files/quota.js'
 import { anyone, loggedIn } from '../authz/policies.js'
 import { users } from '../db/schema.js'
 import { HttpError, unauthorized } from '../http/errors.js'
@@ -124,6 +125,7 @@ const me = defineRoute({
     return {
       user: extra.user,
       mustSetUpTotp: app.config.REQUIRE_TOTP && !extra.user.totpEnabled,
+      storage: await ruimteVan(app.db, extra.user.id, app.config.DEFAULT_QUOTA_BYTES),
     }
   },
 })

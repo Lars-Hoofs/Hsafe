@@ -20,6 +20,9 @@ const schema = z
       .int()
       .positive()
       .default(5 * 1024 ** 3),
+    // Standaardquotum per gebruiker in bytes. Nul is onbeperkt, en dat is de
+    // standaard: een installatie die er niets mee wil hoeft niets in te stellen.
+    DEFAULT_QUOTA_BYTES: z.coerce.number().int().nonnegative().default(0),
 
     TRASH_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
     // Nul betekent bewaren: een audit log die vanzelf verdwijnt is precies wat
