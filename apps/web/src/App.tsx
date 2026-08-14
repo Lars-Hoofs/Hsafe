@@ -1,20 +1,33 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError, type User } from './api.js'
+import { Beheer } from './pages/Beheer.js'
 import { Browser } from './pages/Browser.js'
+import { Gedeeld } from './pages/Gedeeld.js'
+import { Instellingen } from './pages/Instellingen.js'
 import { Login } from './pages/Login.js'
+import { Prullenbak } from './pages/Prullenbak.js'
 import { Setup } from './pages/Setup.js'
+import { Tokenformulier } from './pages/Tokenformulier.js'
+import { Tweefactorplicht } from './pages/Tweefactorplicht.js'
 
 type Stand =
-  { fase: 'laden' } | { fase: 'setup' } | { fase: 'login' } | { fase: 'binnen'; user: User }
+  | { fase: 'laden' }
+  | { fase: 'setup' }
+  | { fase: 'login' }
+  | { fase: 'tweefactor'; user: User }
+  | { fase: 'binnen'; user: User }
 
 export function App() {
   const [stand, setStand] = useState<Stand>({ fase: 'laden' })
+  const pad = location.pathname
 
   useEffect(() => {
     void (async () => {
       try {
-        const { user } = await api.get<{ user: User }>('/api/auth/me')
-        setStand({ fase: 'binnen', user })
+        const { user, mustSetUpTotp } = await api.get<{ user: User; mustSetUpTotp: boolean }>(
+          '/api/auth/me',
+        )
+        setStand(mustSetUpTotp ? { fase: 'tweefactor', user } : { fase: 'binnen', user })
       } catch (probleem) {
         if (!(probleem instanceof ApiError) || probleem.status !== 401) return
         const { needed } = await api.get<{ needed: boolean }>('/api/setup/status')
@@ -23,6 +36,11 @@ export function App() {
     })()
   }, [])
 
+  // Deze paden werken zonder sessie en staan los van de rest.
+  if (pad.startsWith('/gedeeld/')) return <Gedeeld />
+  if (pad.startsWith('/uitnodiging')) return <Tokenformulier soort="uitnodiging" />
+  if (pad.startsWith('/herstel')) return <Tokenformulier soort="herstel" />
+
   switch (stand.fase) {
     case 'laden':
       return null
@@ -30,7 +48,16 @@ export function App() {
       return <Setup onDone={() => setStand({ fase: 'login' })} />
     case 'login':
       return <Login onLoggedIn={(user) => setStand({ fase: 'binnen', user })} />
+    case 'tweefactor':
+      return (
+        <Tweefactorplicht
+          onKlaar={() => setStand({ fase: 'binnen', user: { ...stand.user, totpEnabled: true } })}
+        />
+      )
     case 'binnen':
+      if (pad.startsWith('/beheer') && stand.user.isAdmin) return <Beheer />
+      if (pad.startsWith('/prullenbak')) return <Prullenbak />
+      if (pad.startsWith('/instellingen')) return <Instellingen user={stand.user} />
       return <Browser user={stand.user} onLoggedOut={() => setStand({ fase: 'login' })} />
   }
 }

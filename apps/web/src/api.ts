@@ -37,6 +37,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+  put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
   del: <T>(path: string) => request<T>('DELETE', path),
 }
@@ -46,6 +47,7 @@ export type User = {
   email: string
   displayName: string
   isAdmin: boolean
+  totpEnabled: boolean
 }
 
 export type Entry = {
@@ -68,4 +70,90 @@ export type Folder = {
   }
   path: { id: string; name: string }[]
   children: Entry[]
+}
+
+export type Version = {
+  id: string
+  version: number
+  size: number
+  mime: string
+  createdAt: string
+  current: boolean
+  scanStatus: 'skipped' | 'pending' | 'clean' | 'infected'
+}
+
+export type Share = {
+  id: string
+  level: 'viewer' | 'editor'
+  expiresAt: string | null
+  maxDownloads: number | null
+  downloads: number
+  createdAt: string
+  creator: string | null
+  hasPassword: boolean
+  name?: string
+  nodeId?: string
+}
+
+export type Permission = {
+  id: string
+  subjectType: 'user' | 'group'
+  subjectId: string
+  name: string
+  level: PermissionLevel
+}
+
+export type TrashItem = {
+  id: string
+  kind: 'folder' | 'file'
+  name: string
+  size: number | null
+  deletedAt: string
+  canPurge: boolean
+}
+
+export type SearchResult = {
+  id: string
+  kind: 'folder' | 'file'
+  name: string
+  parentId: string | null
+  path: string
+  fragment: string | null
+  size: number | null
+  mime: string | null
+}
+
+export type Directory = {
+  users: { id: string; displayName: string }[]
+  groups: { id: string; name: string }[]
+}
+
+export const opgemaakt = new Intl.DateTimeFormat('nl-NL', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+})
+
+export function grootte(bytes: number | null): string {
+  if (bytes === null) return ''
+  const eenheden = ['B', 'kB', 'MB', 'GB', 'TB']
+  let waarde = bytes
+  let index = 0
+  while (waarde >= 1000 && index < eenheden.length - 1) {
+    waarde /= 1000
+    index++
+  }
+  return `${index === 0 ? waarde : waarde.toFixed(1)} ${eenheden[index]}`
+}
+
+/** Types die de browser zelf kan tonen; de rest wordt gedownload. */
+export function toonbaar(mime: string | null): boolean {
+  if (!mime) return false
+  const type = mime.split(';')[0]!.trim()
+  return (
+    type.startsWith('image/') ||
+    type.startsWith('video/') ||
+    type.startsWith('audio/') ||
+    type === 'application/pdf' ||
+    type === 'text/plain'
+  )
 }

@@ -246,3 +246,194 @@ td.tools {
   font-size: 0.9rem;
   color: var(--muted);
 }
+
+/* Kop, zoeken en navigatie */
+
+.top a,
+.top .brand {
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 0.92rem;
+}
+
+.top a:hover {
+  text-decoration: underline;
+}
+
+.top button.brand {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.zoek {
+  max-width: 20rem;
+}
+
+main.smal {
+  max-width: 34rem;
+}
+
+h1 {
+  font-size: 1.3rem;
+  margin: 0 0 0.5rem;
+}
+
+h2 {
+  font-size: 1.05rem;
+  margin: 1.75rem 0 0.5rem;
+}
+
+section {
+  border-top: 1px solid var(--line);
+  padding-top: 0.5rem;
+  margin-top: 1.5rem;
+}
+
+.uitleg {
+  color: var(--muted);
+  margin: 0 0 1rem;
+  max-width: 42rem;
+}
+
+.melding {
+  padding: 0.6rem 0.75rem;
+  border-left: 2px solid var(--accent);
+  background: var(--accent-soft);
+  margin-bottom: 1rem;
+}
+
+.melding pre {
+  font-size: 0.9rem;
+  margin: 0.5rem 0 0;
+  white-space: pre-wrap;
+}
+
+.pad,
+.fragment {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.fragment {
+  margin-top: 0.15rem;
+}
+
+/* Formulieren in dialogen en beheerschermen */
+
+.veldrij {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+
+.veldrij label {
+  display: block;
+}
+
+.veldrij label span {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-bottom: 0.2rem;
+}
+
+.veldrij input,
+.veldrij select {
+  width: auto;
+  min-width: 11rem;
+}
+
+label.aanvinken {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.92rem;
+}
+
+label.aanvinken input {
+  width: auto;
+}
+
+select {
+  font: inherit;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 1.25rem;
+}
+
+.tabs button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  padding: 0.4rem 0.7rem;
+  color: var(--muted);
+}
+
+.tabs button.actief {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+/* Dialoogvenster */
+
+dialog {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0;
+  max-width: min(46rem, 92vw);
+  width: 100%;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+dialog::backdrop {
+  background: rgb(28 27 25 / 0.4);
+}
+
+.dialog-kop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.dialog-kop h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.dialog-inhoud {
+  padding: 1rem;
+}
+
+.dialog-inhoud table {
+  margin-top: 0.5rem;
+}
+
+.voorbeeld {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  margin: 0 auto;
+  border: 0;
+}
+
+iframe.voorbeeld {
+  width: 100%;
+  height: 70vh;
+}
