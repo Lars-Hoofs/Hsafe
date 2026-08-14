@@ -54,8 +54,10 @@ const bestandenWorker = new Worker(
   async (job) => {
     if (job.name !== VERWERK_VERSIE) throw new Error(`onbekende taak: ${job.name}`)
     const { versionId } = job.data as { versionId: string }
-    const resultaat = await verwerkVersie(db, storage, versionId)
-    return `${versionId}: tekst ${resultaat.indexed ? 'ja' : 'nee'}, voorbeeld ${resultaat.thumbnail ? 'ja' : 'nee'}`
+    const resultaat = await verwerkVersie(db, storage, versionId, {
+      clamavHost: config.CLAMAV_HOST,
+    })
+    return `${versionId}: tekst ${resultaat.indexed ? 'ja' : 'nee'}, voorbeeld ${resultaat.thumbnail ? 'ja' : 'nee'}, scan ${resultaat.scan}`
   },
   { connection, concurrency: 2 },
 )

@@ -15,6 +15,7 @@ import { authRoutes } from './routes/auth.js'
 import { permissionRoutes } from './routes/permissions.js'
 import { searchRoutes, thumbnailRoute } from './routes/search.js'
 import { shareRoutes } from './routes/shares.js'
+import { totpRoutes } from './routes/totp.js'
 import { purgeRoute, trashRoutes } from './routes/trash.js'
 import { versionRoutes } from './routes/versions.js'
 import { downloadRoute, downloadUrlRoute } from './routes/downloads.js'
@@ -74,6 +75,7 @@ export async function buildApp(
   registerRoutes(app, ctx, [
     ...authRoutes,
     ...accountRoutes,
+    ...totpRoutes,
     ...adminRoutes,
     ...nodeRoutes,
     ...permissionRoutes,

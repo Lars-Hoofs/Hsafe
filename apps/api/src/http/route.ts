@@ -49,6 +49,11 @@ export interface RouteDef<P, B, Q, Extra> {
   query?: ZodType<Q>
   /** Strengere limiet dan de globale, voor endpoints die geraden kunnen worden. */
   rateLimit?: { max: number; timeWindow: string }
+  /**
+   * Bereikbaar terwijl de gebruiker nog geen tweefactor heeft ingesteld terwijl
+   * dat verplicht is. Alleen voor de routes die nodig zijn om dat in te stellen.
+   */
+  allowWithoutTotp?: boolean
   handler(args: {
     input: Input<P, B, Q>
     session: AuthenticatedSession | null
@@ -92,6 +97,18 @@ export function defineRoute<P, B, Q, Extra>(def: RouteDef<P, B, Q, Extra>): Rout
           const token = req.cookies[SESSION_COOKIE]
           const session = token ? await resolveSession(ctx.db, token) : null
           if (!session && !def.policy.anonymous) throw unauthorized()
+
+          // Staat tweefactor verplicht en heeft deze gebruiker het nog niet
+          // ingesteld, dan is de rest van de applicatie dicht tot dat gebeurd
+          // is. Dat afdwingen in de frontend zou geen afdwingen zijn.
+          if (
+            session &&
+            ctx.config.REQUIRE_TOTP &&
+            !session.user.totpEnabled &&
+            !def.allowWithoutTotp
+          ) {
+            throw new HttpError(403, 'totp_setup_required', 'Stel eerst tweefactor in')
+          }
 
           const input: Input<P, B, Q> = {
             params: parse(def.params, req.params, 'params'),

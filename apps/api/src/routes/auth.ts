@@ -4,6 +4,7 @@ import { audit } from '../audit.js'
 import { hashPassword, verifyPassword } from '../auth/password.js'
 import { createSession, revokeAllSessions, revokeSession, SESSION_COOKIE } from '../auth/session.js'
 import { generateToken } from '../auth/tokens.js'
+import { signChallenge } from '../auth/totp.js'
 import { anyone, loggedIn } from '../authz/policies.js'
 import { users } from '../db/schema.js'
 import { HttpError, unauthorized } from '../http/errors.js'
@@ -62,6 +63,20 @@ const login = defineRoute({
       throw unauthorized('Onjuiste inloggegevens')
     }
 
+    // Staat tweefactor aan, dan is er nog geen sessie: eerst de tweede stap.
+    // De uitdaging bewijst alleen dat het wachtwoord klopte en vervalt in vijf
+    // minuten.
+    if (user.totpEnabled && user.totpSecret) {
+      await app.db
+        .update(users)
+        .set({ failedLogins: 0, lockedUntil: null })
+        .where(eq(users.id, user.id))
+      return {
+        totpRequired: true,
+        challenge: signChallenge(user.id, app.config.SESSION_SECRET),
+      }
+    }
+
     await app.db
       .update(users)
       .set({ failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() })
@@ -75,6 +90,7 @@ const login = defineRoute({
     await audit(app.db, req, { action: 'auth.login', actorId: user.id })
 
     return {
+      totpRequired: false,
       user: {
         id: user.id,
         email: user.email,
@@ -90,6 +106,7 @@ const logout = defineRoute({
   method: 'POST',
   url: '/api/auth/logout',
   policy: loggedIn,
+  allowWithoutTotp: true,
   async handler({ extra, app, req, reply }) {
     await revokeSession(app.db, extra.sessionId)
     await audit(app.db, req, { action: 'auth.logout', actorId: extra.user.id })
@@ -102,8 +119,12 @@ const me = defineRoute({
   method: 'GET',
   url: '/api/auth/me',
   policy: loggedIn,
-  async handler({ extra }) {
-    return { user: extra.user }
+  allowWithoutTotp: true,
+  async handler({ extra, app }) {
+    return {
+      user: extra.user,
+      mustSetUpTotp: app.config.REQUIRE_TOTP && !extra.user.totpEnabled,
+    }
   },
 })
 
