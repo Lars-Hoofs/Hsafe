@@ -126,6 +126,23 @@ OP_APP=$(curl -sS -k --resolve 'app.localhost:443:127.0.0.1' \
   "https://app.localhost/${URL#https://files.localhost/}")
 test "$OP_APP" != "$INHOUD"
 
+echo "smoke: webdav door Caddy"
+APPWW=$(app POST /api/app-passwords -H 'content-type: application/json' \
+  -d '{"name":"smoketest"}' | json password)
+test -n "$APPWW"
+
+dav() {
+  local method=$1 pad=$2
+  shift 2
+  curl -sS -k --resolve 'app.localhost:443:127.0.0.1' -u "beheer@example.org:$APPWW" \
+    -X "$method" "https://app.localhost/dav${pad}" "$@"
+}
+
+dav PROPFIND / -H 'depth: 1' | grep -q '<D:multistatus'
+dav PUT /Smoketest/via-webdav.txt --data-binary 'hallo via webdav' -o /dev/null
+test "$(dav GET /Smoketest/via-webdav.txt)" = 'hallo via webdav'
+test "$(dav GET /Smoketest/via-webdav.txt -o /dev/null -w '%{http_code}' -u 'beheer@example.org:fout')" = '401'
+
 echo "smoke: verwijderen"
 ANTWOORD=$(app DELETE "/api/nodes/$BESTAND")
 echo "$ANTWOORD" | grep -q '"trashed"' || { echo "onverwacht antwoord: $ANTWOORD" >&2; exit 1; }

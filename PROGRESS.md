@@ -102,19 +102,23 @@ De redenatie staat in `docs/decisions.md`. Samenvatting:
 
 Alle zeven fasen zijn af en geverifieerd. Groen:
 
-- `pnpm verify`: typecheck, lint, 123 tests, build, stub-scan
-- `scripts/smoke.sh`: de hele stack over TLS, van eerste beheerder tot download
+- `pnpm verify`: typecheck, lint, 174 tests, build, stub-scan
+- `scripts/smoke.sh`: de hele stack over TLS, van eerste beheerder tot download, inclusief WebDAV door Caddy
 - `scripts/e2e.sh`: vier Playwright-scenario's door de browser tegen die stack
 - `scripts/backup-restore-test.sh`: backup, alle volumes wissen, terugzetten
 
-Bewust niet gebouwd, met redenen in `docs/decisions.md`: office-bewerking,
-WebDAV, desktop-sync, quota per gebruiker, multi-tenancy, OIDC en end-to-end
-encryptie.
+Daarna alsnog gebouwd op verzoek van Lars: quota per gebruiker, WebDAV, OIDC en
+bewerken in de browser via OnlyOffice. De twee scherpe randjes (kopieren en de
+prullenbak) zijn weg; beide doen nu een vaste hoeveelheid queries.
 
-Bekende scherpe randjes, gemarkeerd met een `ponytail:`-notitie in de code:
+Bewust niet gebouwd: multi-tenancy (Lars wil dat niet), een eigen
+desktop-syncclient (een apart product met eigen installers en ondertekening;
+WebDAV vult dat gat met bestaande clients) en end-to-end encryptie (kost zoeken,
+voorbeelden, previews en virusscan; de redenering staat in `docs/decisions.md`).
 
-- kopieren van een map doet een query per knoop, prima tot tienduizenden knopen
-- de prullenbak vraagt het recht per regel op in plaats van in een join
+Geschreven maar nooit tegen het echte ding gedraaid, en dat staat ook in de
+documentatie: de heen-en-weer met een OnlyOffice Document Server, met een echte
+identity provider, met een SMTP-server en met een draaiende ClamAV.
 
 ## Definition of done
 

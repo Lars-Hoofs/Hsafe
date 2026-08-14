@@ -112,6 +112,37 @@ Thumbnails worden door de worker opnieuw gecodeerd naar webp. Wat de browser
 inline te zien krijgt is dus ons eigen plaatje en niet de bytes van de
 uploader, en mag daarom wel van de app-origin komen.
 
+### WebDAV
+
+Inloggen gaat met een app-wachtwoord en niet met het accountwachtwoord. Zo'n
+client bewaart inloggegevens in platte tekst en kan niet met tweefactor
+overweg; je accountwachtwoord daar invullen zou betekenen dat een gelekte
+configuratie ook de webapplicatie en het beheer opent. Een app-wachtwoord geeft
+alleen toegang tot WebDAV en is los in te trekken.
+
+Paden worden op de ruwe tekst gesplitst en niet door een URL-parser gehaald,
+want die vouwt `..` stilletjes op. Elke naam wordt los opgezocht in de
+database; er wordt nooit een pad op schijf gebouwd. Rechten, prullenbak,
+versies en quota werken precies als in de webapplicatie.
+
+### Bewerken in de browser
+
+De configuratie voor OnlyOffice is ondertekend met een gedeeld geheim, en de
+terugmelding van de Document Server wordt aan datzelfde geheim getoetst. Het
+terugschrijf-adres is aan een knoop en een gebruiker gebonden en verloopt na
+twaalf uur. Bij het opslaan wordt het recht opnieuw getoetst, want tussen
+openen en opslaan kan het zijn ingetrokken.
+
+Zonder `ONLYOFFICE_JWT_SECRET` is dat adres het enige bewijs. Vul het in.
+
+### Inloggen via een identity provider
+
+Koppelen op e-mailadres gebeurt alleen als de provider zegt dat hij dat adres
+heeft geverifieerd. Zonder die eis kan iemand bij een slecht ingestelde provider
+een adres opgeven en zo het account van een collega overnemen. Een al gekoppeld
+extern account wint altijd van een e-mailadres, en een onbekend adres krijgt
+standaard geen account.
+
 ### Overig
 
 - CSRF-bescherming op elk verzoek dat iets wijzigt.
@@ -136,6 +167,9 @@ uploader, en mag daarom wel van de app-origin komen.
 - **Uitgaande deellinks.** Een link die je deelt kan doorgestuurd worden. Een
   wachtwoord, vervaldatum en downloadlimiet beperken de schade; ze voorkomen
   niet dat de ontvanger de inhoud kopieert.
+- **Verlopen deellinks en oude uploads.** Een nachtelijke taak ruimt halve
+  uploads, verlopen sessies en de prullenbak op. De audit log blijft standaard
+  voor altijd staan; dat is met opzet, maar het groeit dus wel.
 - **Beschikbaarheid.** Er is geen bescherming tegen een gerichte DoS voorbij de
   rate limiting op de gevoelige endpoints. Zet er een reverse proxy of CDN voor
   als dat een zorg is.

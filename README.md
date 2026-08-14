@@ -63,7 +63,7 @@ pnpm --filter @kluis/web dev
 Verificatie voor het committen:
 
 ```sh
-pnpm verify        # typecheck, lint, 123 tests, build, stub-scan
+pnpm verify        # typecheck, lint, 174 tests, build, stub-scan
 pnpm verify:full   # bovenstaande, plus drie keer de hele stack in Docker:
                    #   scripts/smoke.sh                 de weg van setup tot download
                    #   scripts/e2e.sh                   Playwright door de browser
