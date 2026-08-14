@@ -9,6 +9,7 @@ import {
   type Version,
 } from '../api.js'
 import { IcoonBestand, IcoonMap, IcoonSluiten } from './Icons.js'
+import { Activiteit, Akkoorden, Omschrijving, Opmerkingen } from './Samenwerken.js'
 
 type Omvang = { bytes: number; files: number; folders: number }
 
@@ -138,6 +139,11 @@ export function Detail({ entry, onSluit }: { entry: Entry; onSluit: () => void }
           </ul>
         </>
       )}
+
+      <Omschrijving entry={entry} />
+      <Opmerkingen entry={entry} />
+      {entry.kind === 'file' && <Akkoorden entry={entry} />}
+      <Activiteit entry={entry} />
 
       {rechten && rechten.length > 0 && (
         <>

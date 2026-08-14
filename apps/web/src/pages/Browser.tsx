@@ -76,6 +76,10 @@ function mapUitPad(): string {
 
 const BAND_WEG = 'kluis.band-weg'
 
+/** Welke bestanden in de ingebouwde tekstbewerker open kunnen. */
+const TEKST = /\.(md|markdown|txt|csv|log|json|ya?ml|js|ts|tsx|jsx|css|scss|html?|xml|sql|sh|env)$/i
+const bewerkbaar = (entry: Entry) => entry.kind === 'file' && TEKST.test(entry.name)
+
 export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => void }) {
   const [folderId, setFolderId] = useState(mapUitPad)
   const [folder, setFolder] = useState<Folder | null>(null)
@@ -95,6 +99,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
   const [cursor, setCursor] = useState(0)
   const [sleepDoel, setSleepDoel] = useState<string | null>(null)
   const [conflictKeuze, setConflictKeuze] = useState<BijConflict>('versie')
+  const [anderen, setAnderen] = useState<string[]>([])
   const bestandKiezer = useRef<HTMLInputElement>(null)
   const mapKiezer = useRef<HTMLInputElement>(null)
   const tabelRef = useRef<HTMLElement>(null)
@@ -152,6 +157,21 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
       .then((antwoord) => setGepind(new Set(antwoord.results.map((item) => item.id))))
       .catch(() => setGepind(new Set()))
   }, [])
+
+  // Hartslag: laten weten dat ik hier kijk, en zien wie er nog meer is.
+  useEffect(() => {
+    if (folderId === 'root' && !folder) return
+
+    const klop = () =>
+      api
+        .post<{ others: string[] }>(`/api/nodes/${folder?.node.id ?? folderId}/aanwezig`)
+        .then((antwoord) => setAnderen(antwoord.others))
+        .catch(() => setAnderen([]))
+
+    void klop()
+    const klok = setInterval(() => void klop(), 30_000)
+    return () => clearInterval(klok)
+  }, [folderId, folder])
 
   // Cmd+K opent het palet, waar je ook staat.
   useEffect(() => {
@@ -221,6 +241,10 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
     }
     if (officeAan && kantoorbestand(entry.name)) {
       location.href = `/bewerken/${entry.id}`
+      return
+    }
+    if (bewerkbaar(entry)) {
+      location.href = `/tekst/${entry.id}`
       return
     }
     if (!toonbaar(entry.mime)) {
@@ -773,6 +797,11 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
           <header>
             <h2>{treffers ? 'Gevonden' : 'Inhoud'}</h2>
             <span className="rek" />
+            {anderen.length > 0 && (
+              <span className="bol aan" title="Kijkt nu ook in deze map">
+                {anderen.join(', ')}
+              </span>
+            )}
             {!treffers && <Weergavebalk voorkeur={voorkeur} zet={zetWeergave} />}
           </header>
 
@@ -927,6 +956,14 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
                       <button className="tekstknop" onClick={() => setDetail(entry)}>
                         Details
                       </button>
+                      {bewerkbaar(entry) && mag('editor') && (
+                        <button
+                          className="tekstknop"
+                          onClick={() => (location.href = `/tekst/${entry.id}`)}
+                        >
+                          Bewerken
+                        </button>
+                      )}
                       {entry.kind === 'file' && /\.zip$/i.test(entry.name) && mag('editor') && (
                         <button
                           className="tekstknop"

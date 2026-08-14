@@ -334,6 +334,47 @@ test('delen: aanleverlink, pauzeren en het bezoeklog', async ({ page, context })
   await bezoeker.close()
 })
 
+test('samenwerken: markdown bewerken, opmerking en vergrendelen', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('E-mailadres').fill(BEHEERDER)
+  await page.getByLabel('Wachtwoord').fill(WACHTWOORD)
+  await page.getByRole('button', { name: 'Aanmelden' }).click()
+
+  page.once('dialog', (dialoog) => void dialoog.accept('Samen'))
+  await page.getByRole('button', { name: 'Nieuwe map' }).click()
+  const tabel = page.getByRole('table')
+  await tabel.getByRole('button', { name: 'Samen', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Bestanden', exact: true }).click()
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({
+      name: 'plan.md',
+      mimeType: 'text/markdown',
+      buffer: Buffer.from('# Plan\n\nEerste versie.\n'),
+    })
+  await expect(tabel.getByRole('button', { name: 'plan.md' })).toBeVisible()
+
+  // Een opmerking plaatsen via het detailpaneel.
+  await tabel.getByRole('row', { name: /plan\.md/ }).getByRole('button', { name: 'Details' }).click()
+  const paneel = page.locator('.detail')
+  await paneel.getByPlaceholder('Noem iemand met').fill('Kijk hier even naar.')
+  await paneel.getByRole('button', { name: 'Plaatsen' }).click()
+  await expect(paneel.getByText('Kijk hier even naar.')).toBeVisible()
+
+  // De bewerker: typen, voorvertoning, bewaren.
+  await tabel.getByRole('row', { name: /plan\.md/ }).getByRole('button', { name: 'Bewerken' }).click()
+  await expect(page.getByRole('heading', { name: 'plan.md' })).toBeVisible()
+
+  const invoer = page.getByLabel('Inhoud')
+  await invoer.fill('# Plan\n\nTweede versie met **nadruk**.\n')
+  await expect(page.locator('.voorvertoond strong')).toHaveText('nadruk')
+
+  await page.getByRole('button', { name: 'Bewaren' }).click()
+  await expect(page.getByText('Bewaard als nieuwe versie.')).toBeVisible()
+})
+
 test('beheer toont gebruikers en de audit log', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('E-mailadres').fill(BEHEERDER)

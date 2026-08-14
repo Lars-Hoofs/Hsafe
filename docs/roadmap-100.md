@@ -90,15 +90,15 @@ draaiende stack werkt, niet alleen tegen een test met verzonnen data.
 
 ## Batch 6 - Samenwerken en bewerken
 
-- [ ] 66. Opmerkingen bij een bestand, met @-vermelding
-- [ ] 67. Melding bij een vermelding
-- [ ] 68. Zien wie er nu in dezelfde map kijkt
-- [ ] 69. Een bestand vergrendelen tijdens het werken
-- [ ] 70. Activiteitenstroom per map
-- [ ] 71. Omschrijving of notitie bij een bestand
-- [ ] 72. Akkoord vragen op een document
-- [ ] 73. Markdown bewerken in de browser
-- [ ] 74. Tekst en code bewerken met kleuren en regelnummers
+- [x] 66. Opmerkingen bij een bestand, met @-vermelding
+- [x] 67. Melding bij een vermelding
+- [x] 68. Zien wie er nu in dezelfde map kijkt
+- [x] 69. Een bestand vergrendelen tijdens het werken
+- [x] 70. Activiteitenstroom per map
+- [x] 71. Omschrijving of notitie bij een bestand
+- [x] 72. Akkoord vragen op een document
+- [x] 73. Markdown bewerken in de browser
+- [x] 74. Tekst en code bewerken met kleuren en regelnummers
 
 ## Batch 7 - Versies, prullenbak, herstel
 

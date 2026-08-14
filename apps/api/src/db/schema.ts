@@ -129,6 +129,7 @@ export const nodes = pgTable('nodes', {
   /** Alleen uiterlijk, om een map in een lange lijst terug te vinden. */
   color: text(),
   icon: text(),
+  description: text(),
   createdAt: now(),
   updatedAt: now(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
@@ -240,6 +241,95 @@ export const shareRecipients = pgTable(
     createdAt: now(),
   },
   (t) => [unique('share_recipients_share_id_email_key').on(t.shareId, t.email)],
+)
+
+export const comments = pgTable(
+  'comments',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    nodeId: uuid('node_id')
+      .notNull()
+      .references(() => nodes.id, { onDelete: 'cascade' }),
+    authorId: uuid('author_id').references(() => users.id, { onDelete: 'set null' }),
+    body: text().notNull(),
+    createdAt: now(),
+    editedAt: timestamp('edited_at', { withTimezone: true }),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [index('comments_node_idx').on(t.nodeId, t.createdAt)],
+)
+
+export const mentions = pgTable(
+  'mentions',
+  {
+    commentId: uuid('comment_id')
+      .notNull()
+      .references(() => comments.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    readAt: timestamp('read_at', { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.commentId, t.userId] })],
+)
+
+export const nodeLocks = pgTable('node_locks', {
+  nodeId: uuid('node_id')
+    .primaryKey()
+    .references(() => nodes.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  acquiredAt: now(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+})
+
+export const presence = pgTable(
+  'presence',
+  {
+    nodeId: uuid('node_id')
+      .notNull()
+      .references(() => nodes.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    seenAt: now(),
+  },
+  (t) => [primaryKey({ columns: [t.nodeId, t.userId] })],
+)
+
+export const approvals = pgTable(
+  'approvals',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    nodeId: uuid('node_id')
+      .notNull()
+      .references(() => nodes.id, { onDelete: 'cascade' }),
+    versionId: uuid('version_id')
+      .notNull()
+      .references(() => fileVersions.id, { onDelete: 'cascade' }),
+    requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+    note: text().notNull().default(''),
+    createdAt: now(),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+  },
+  (t) => [index('approvals_node_idx').on(t.nodeId, t.createdAt)],
+)
+
+export const approvalResponses = pgTable(
+  'approval_responses',
+  {
+    approvalId: uuid('approval_id')
+      .notNull()
+      .references(() => approvals.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    decision: text().$type<'akkoord' | 'niet akkoord'>().notNull(),
+    note: text().notNull().default(''),
+    at: now(),
+  },
+  (t) => [primaryKey({ columns: [t.approvalId, t.userId] })],
 )
 
 export const auditLog = pgTable('audit_log', {

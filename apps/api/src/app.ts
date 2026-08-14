@@ -24,6 +24,11 @@ import { bulkRoutes } from './routes/bulk.js'
 import { deelbeheerRoutes, paginatelRoute, watermerkRoute } from './routes/deelbeheer.js'
 import { downloadRoute, downloadUrlRoute, zipRoute, zipUrlRoute } from './routes/downloads.js'
 import { nodeRoutes } from './routes/nodes.js'
+import {
+  samenwerkenRoutes,
+  tekstLezenRoute,
+  tekstSchrijvenRoute,
+} from './routes/samenwerken.js'
 import { tagRoutes } from './routes/tags.js'
 import { terugvindenRoutes } from './routes/terugvinden.js'
 import { featuresRoute, officeCallbackRoute, officeRoutes } from './routes/office.js'
@@ -96,6 +101,9 @@ export async function buildApp(
     ophaalRoute(storage),
     uitpakRoute(storage),
     ...tagRoutes,
+    ...samenwerkenRoutes,
+    tekstLezenRoute(storage),
+    tekstSchrijvenRoute(storage),
     ...permissionRoutes,
     ...versionRoutes,
     ...shareRoutes,

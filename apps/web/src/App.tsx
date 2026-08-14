@@ -10,6 +10,7 @@ import { Login } from './pages/Login.js'
 import { Prullenbak } from './pages/Prullenbak.js'
 import { Setup } from './pages/Setup.js'
 import { Tokenformulier } from './pages/Tokenformulier.js'
+import { Tekstbewerken } from './pages/Tekstbewerken.js'
 import { Tweefactorplicht } from './pages/Tweefactorplicht.js'
 import { Vinden } from './pages/Vinden.js'
 
@@ -65,6 +66,7 @@ export function App() {
       if (pad.startsWith('/recent')) return <Vinden user={stand.user} begin="recent" />
       if (pad.startsWith('/favorieten')) return <Vinden user={stand.user} begin="favorieten" />
       if (pad.startsWith('/bewerken/')) return <Bewerken />
+      if (pad.startsWith('/tekst/')) return <Tekstbewerken user={stand.user} />
       if (pad.startsWith('/instellingen')) return <Instellingen user={stand.user} />
       return <Browser user={stand.user} onLoggedOut={() => setStand({ fase: 'login' })} />
   }

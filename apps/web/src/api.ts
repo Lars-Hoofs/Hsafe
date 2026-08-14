@@ -68,6 +68,7 @@ export type Entry = {
   hasThumbnail: boolean
   /** Wat de worker nog met dit bestand moet doen. */
   state: 'klaar' | 'bezig' | 'besmet' | null
+  description: string | null
   /** Bij een snelkoppeling: waar hij naartoe wijst. Geeft zelf geen rechten. */
   target: { id: string; kind: 'folder' | 'file'; name: string } | null
 }
@@ -86,6 +87,7 @@ export function alsEntry(deel: Partial<Entry> & Pick<Entry, 'id' | 'kind' | 'nam
     hasFolders: false,
     hasThumbnail: false,
     state: null,
+    description: null,
     target: null,
     ...deel,
   }

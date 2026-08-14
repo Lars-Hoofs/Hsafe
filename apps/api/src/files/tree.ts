@@ -32,6 +32,7 @@ export type Listing = {
    * niet te vinden, en nergens staat waarom.
    */
   state: 'klaar' | 'bezig' | 'besmet' | null
+  description: string | null
   /**
    * Bij een snelkoppeling: waar hij naartoe wijst. De snelkoppeling geeft geen
    * rechten; of je er mag komen blijkt pas als je hem volgt.
@@ -71,6 +72,7 @@ export async function listChildren(
     icon: string | null
     has_folders: boolean
     has_thumbnail: boolean
+    description: string | null
     scan_status: 'skipped' | 'pending' | 'clean' | 'infected' | null
     indexed_at: Date | null
     target_id: string | null
@@ -116,7 +118,7 @@ export async function listChildren(
               JOIN tags t ON t.id = nt.tag_id
              WHERE nt.node_id = n.id AND t.owner_id = ${actor.id}) AS tags,
            eigenaar.display_name AS owner,
-           n.color, n.icon,
+           n.color, n.icon, n.description,
            EXISTS (SELECT 1 FROM nodes m
                     WHERE m.parent_id = n.id AND m.kind = 'folder' AND m.deleted_at IS NULL)
              AS has_folders,
@@ -156,6 +158,7 @@ export async function listChildren(
             : row.scan_status === 'pending' || row.indexed_at === null
               ? 'bezig'
               : 'klaar',
+      description: row.description,
       target:
         row.target_id && row.target_kind && row.target_name
           ? { id: row.target_id, kind: row.target_kind, name: row.target_name }
