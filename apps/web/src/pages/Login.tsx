@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError, type User } from '../api.js'
 
 type LoginAntwoord = { totpRequired: true; challenge: string } | { totpRequired: false; user: User }
@@ -12,6 +12,14 @@ export function Login({ onLoggedIn }: { onLoggedIn: (user: User) => void }) {
   const [melding, setMelding] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [sso, setSso] = useState<{ enabled: boolean; label: string } | null>(null)
+
+  useEffect(() => {
+    void api
+      .get<{ oidc: { enabled: boolean; label: string } }>('/api/auth/providers')
+      .then((antwoord) => setSso(antwoord.oidc))
+      .catch(() => setSso(null))
+  }, [])
 
   async function probeer(actie: () => Promise<void>) {
     setBusy(true)
@@ -135,6 +143,12 @@ export function Login({ onLoggedIn }: { onLoggedIn: (user: User) => void }) {
           wachtwoord vergeten
         </button>
       </form>
+
+      {sso?.enabled && (
+        <p className="sso">
+          <a href="/api/auth/oidc/start">{sso.label}</a>
+        </p>
+      )}
     </div>
   )
 }

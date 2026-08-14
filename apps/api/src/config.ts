@@ -39,6 +39,22 @@ const schema = z
       .default('false')
       .transform((v) => v === 'true'),
     CLAMAV_HOST: z.string().optional(),
+
+    // --- Inloggen via een identity provider (optioneel) ---
+    OIDC_ISSUER: z.url().optional(),
+    OIDC_CLIENT_ID: z.string().optional(),
+    OIDC_CLIENT_SECRET: z.string().optional(),
+    OIDC_BUTTON_LABEL: z.string().default('Inloggen met SSO'),
+    // Standaard uit: zonder dit blijft een uitnodiging de enige manier om
+    // binnen te komen, ook als iedereen bij de provider een account heeft.
+    OIDC_ALLOW_SIGNUP: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+  })
+  .refine((c) => !c.OIDC_ISSUER || (c.OIDC_CLIENT_ID && c.OIDC_CLIENT_SECRET), {
+    message: 'Bij OIDC_ISSUER horen ook OIDC_CLIENT_ID en OIDC_CLIENT_SECRET',
+    path: ['OIDC_CLIENT_ID'],
   })
   .refine((c) => new URL(c.APP_ORIGIN).origin !== new URL(c.FILES_ORIGIN).origin, {
     message:

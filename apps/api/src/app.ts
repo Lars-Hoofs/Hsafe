@@ -21,6 +21,7 @@ import { purgeRoute, trashRoutes } from './routes/trash.js'
 import { versionRoutes } from './routes/versions.js'
 import { downloadRoute, downloadUrlRoute } from './routes/downloads.js'
 import { nodeRoutes } from './routes/nodes.js'
+import { oidcRoutes } from './routes/oidc.js'
 import { LocalStorage, type Storage } from './storage/storage.js'
 import { registerWebdav } from './webdav/server.js'
 
@@ -79,6 +80,7 @@ export async function buildApp(
     ...accountRoutes,
     ...totpRoutes,
     ...appPasswordRoutes,
+    ...oidcRoutes,
     ...adminRoutes,
     ...nodeRoutes,
     ...permissionRoutes,
