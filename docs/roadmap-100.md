@@ -25,22 +25,22 @@ draaiende stack werkt, niet alleen tegen een test met verzonnen data.
 
 ## Batch 2 - Hoe mappen eruitzien
 
-- [ ] 13. Rasterweergave met grote thumbnails
-- [ ] 14. Compacte lijst, meer regels op het scherm
-- [ ] 15. Galerijweergave voor mappen die vooral foto's bevatten
-- [ ] 16. Automatisch de galerij kiezen bij overwegend afbeeldingen
-- [ ] 17. Kolomweergave, mappen naast elkaar, pad blijft zichtbaar
-- [ ] 18. Uitklapbare boom in de zijbalk
-- [ ] 19. Weergavekeuze onthouden per map
-- [ ] 20. Sorteren op naam, grootte, datum, type of eigenaar
-- [ ] 21. Sorteervolgorde onthouden per map
-- [ ] 22. Mappen bovenaan of meesorteren, als voorkeur
-- [ ] 23. Kolommen kiezen, verslepen en breder maken
-- [ ] 24. Regelhoogte ruim of krap
-- [ ] 25. Werkelijke omvang van een map berekenen en tonen
-- [ ] 26. Kleurmarkering op een map
-- [ ] 27. Eigen icoon of emoji voor een map
-- [ ] 28. Detailpaneel rechts met preview, rechten en geschiedenis
+- [x] 13. Rasterweergave met grote thumbnails
+- [x] 14. Compacte lijst, meer regels op het scherm
+- [x] 15. Galerijweergave voor mappen die vooral foto's bevatten
+- [x] 16. Automatisch de galerij kiezen bij overwegend afbeeldingen
+- [x] 17. Kolomweergave, mappen naast elkaar, pad blijft zichtbaar
+- [x] 18. Uitklapbare boom in de zijbalk
+- [x] 19. Weergavekeuze onthouden per map
+- [x] 20. Sorteren op naam, grootte, datum, type of eigenaar
+- [x] 21. Sorteervolgorde onthouden per map
+- [x] 22. Mappen bovenaan of meesorteren, als voorkeur
+- [x] 23. Kolommen kiezen, verslepen en breder maken
+- [x] 24. Regelhoogte ruim of krap
+- [x] 25. Werkelijke omvang van een map berekenen en tonen
+- [x] 26. Kleurmarkering op een map
+- [x] 27. Eigen icoon of emoji voor een map
+- [x] 28. Detailpaneel rechts met preview, rechten en geschiedenis
 
 ## Batch 3 - Navigeren en terugvinden
 

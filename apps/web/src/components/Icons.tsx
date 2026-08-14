@@ -142,6 +142,65 @@ export const IcoonChevronOnder = (p: P) => (
   </Icoon>
 )
 
+export const IcoonChevronRechts = (p: P) => (
+  <Icoon {...p}>
+    <path d="m9.5 6.5 5 5.5-5 5.5" />
+  </Icoon>
+)
+
+export const IcoonLijst = (p: P) => (
+  <Icoon {...p}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </Icoon>
+)
+
+export const IcoonLijstCompact = (p: P) => (
+  <Icoon {...p}>
+    <path d="M4 6h16M4 9.5h16M4 13h16M4 16.5h16M4 20h16" />
+  </Icoon>
+)
+
+export const IcoonRaster = (p: P) => (
+  <Icoon {...p}>
+    <rect x="4" y="4" width="7" height="7" rx="1.5" />
+    <rect x="13" y="4" width="7" height="7" rx="1.5" />
+    <rect x="4" y="13" width="7" height="7" rx="1.5" />
+    <rect x="13" y="13" width="7" height="7" rx="1.5" />
+  </Icoon>
+)
+
+export const IcoonGalerij = (p: P) => (
+  <Icoon {...p}>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+    <circle cx="8.5" cy="9.5" r="1.4" />
+    <path d="m4 17 4.5-4.5 3.5 3.5 3-3L20 17" />
+  </Icoon>
+)
+
+export const IcoonKolommen = (p: P) => (
+  <Icoon {...p}>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+    <path d="M9 4.5v15M15 4.5v15" />
+  </Icoon>
+)
+
+export const IcoonSchuif = (p: P) => (
+  <Icoon {...p}>
+    <path d="M4 8h11M18.5 8H20M4 16h4M11.5 16H20" />
+    <circle cx="16.5" cy="8" r="1.8" />
+    <circle cx="9.5" cy="16" r="1.8" />
+  </Icoon>
+)
+
+export const IcoonVerf = (p: P) => (
+  <Icoon {...p}>
+    <path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-.8 2-1.7 0-1.2-1-1.6-1-2.6 0-.8.6-1.4 1.5-1.4H16a4.5 4.5 0 0 0 4.5-4.5c0-3.7-3.8-6.8-8.5-6.8Z" />
+    <circle cx="8.2" cy="10.5" r="1" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="7.8" r="1" fill="currentColor" stroke="none" />
+    <circle cx="15.8" cy="10.5" r="1" fill="currentColor" stroke="none" />
+  </Icoon>
+)
+
 export const IcoonInfo = (p: P) => (
   <Icoon {...p} size={p.size ?? 14}>
     <circle cx="12" cy="12" r="8.5" />

@@ -18,6 +18,13 @@ export type Listing = {
   level: PermissionLevel | null
   /** De labels die deze gebruiker er zelf op heeft geplakt. */
   tags: { id: string; name: string; color: string }[]
+  owner: string | null
+  color: string | null
+  icon: string | null
+  /** Alleen bij mappen: heeft hij submappen? Voor het uitklappen in de zijbalk. */
+  hasFolders: boolean
+  /** Of er een voorbeeldplaatje klaarstaat, zodat het raster geen 404's ophaalt. */
+  hasThumbnail: boolean
 }
 
 const RANK = sql`CASE level WHEN 'manager' THEN 3 WHEN 'editor' THEN 2 ELSE 1 END`
@@ -47,6 +54,11 @@ export async function listChildren(
     own_level: PermissionLevel | null
     passthrough: boolean
     tags: { id: string; name: string; color: string }[] | null
+    owner: string | null
+    color: string | null
+    icon: string | null
+    has_folders: boolean
+    has_thumbnail: boolean
   }>(sql`
     WITH RECURSIVE subject AS (
       SELECT 'user'::text AS kind, ${actor.id}::uuid AS id
@@ -77,17 +89,24 @@ export async function listChildren(
        GROUP BY p.node_id
     )
     SELECT n.id, n.kind, n.name, v.size::text AS size, v.mime, n.updated_at,
+           coalesce(v.has_thumbnail, false) AS has_thumbnail,
            own.level AS own_level,
            (r.id IS NOT NULL) AS passthrough,
            (SELECT jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'color', t.color)
                              ORDER BY t.name)
               FROM node_tags nt
               JOIN tags t ON t.id = nt.tag_id
-             WHERE nt.node_id = n.id AND t.owner_id = ${actor.id}) AS tags
+             WHERE nt.node_id = n.id AND t.owner_id = ${actor.id}) AS tags,
+           eigenaar.display_name AS owner,
+           n.color, n.icon,
+           EXISTS (SELECT 1 FROM nodes m
+                    WHERE m.parent_id = n.id AND m.kind = 'folder' AND m.deleted_at IS NULL)
+             AS has_folders
       FROM nodes n
       LEFT JOIN file_versions v ON v.id = n.current_version_id
       LEFT JOIN own ON own.node_id = n.id
       LEFT JOIN reachable r ON r.id = n.id
+      LEFT JOIN users eigenaar ON eigenaar.id = n.owner_id
      WHERE n.parent_id = ${parentId}
        AND n.deleted_at IS NULL
      ORDER BY n.kind DESC, n.name
@@ -104,6 +123,11 @@ export async function listChildren(
       updatedAt: row.updated_at,
       level: actor.isAdmin ? 'manager' : (row.own_level ?? parentLevel),
       tags: row.tags ?? [],
+      owner: row.owner,
+      color: row.color,
+      icon: row.icon,
+      hasFolders: row.has_folders,
+      hasThumbnail: row.has_thumbnail,
     }))
 }
 
@@ -118,6 +142,43 @@ export async function pathTo(db: Db, nodeId: string): Promise<{ id: string; name
     SELECT id, name, depth FROM up ORDER BY depth DESC
   `)
   return rows.map((row) => ({ id: row.id, name: row.name }))
+}
+
+/**
+ * Wat er werkelijk in een map zit, submappen meegerekend.
+ *
+ * Apart opvraagbaar en niet in de maplijst: dit is een recursieve telling over
+ * de hele tak, en die per regel uitvoeren zou een map met dertig submappen
+ * dertig keer de boom laten aflopen. De lijst toont daarom wat er direct in de
+ * map staat, en dit endpoint vult het aan zodra iemand het vraagt.
+ *
+ * Geen aparte rechtentoets op de nakomelingen: een toekenning dieper in de boom
+ * vervangt de geerfde en er zijn geen deny-regels, dus alles onder een map die
+ * je mag zien mag je zien.
+ */
+export async function subtreeSize(
+  db: Db,
+  nodeId: string,
+): Promise<{ bytes: number; files: number; folders: number }> {
+  const [row] = await db.execute<{ bytes: string; files: string; folders: string }>(sql`
+    WITH RECURSIVE down AS (
+      SELECT id, kind, current_version_id FROM nodes WHERE id = ${nodeId}
+      UNION ALL
+      SELECT n.id, n.kind, n.current_version_id
+        FROM nodes n JOIN down d ON n.parent_id = d.id
+       WHERE n.deleted_at IS NULL
+    )
+    SELECT coalesce(sum(v.size), 0)::text AS bytes,
+           count(*) FILTER (WHERE d.kind = 'file')::text AS files,
+           (count(*) FILTER (WHERE d.kind = 'folder') - 1)::text AS folders
+      FROM down d
+      LEFT JOIN file_versions v ON v.id = d.current_version_id
+  `)
+  return {
+    bytes: Number(row?.bytes ?? 0),
+    files: Number(row?.files ?? 0),
+    folders: Math.max(0, Number(row?.folders ?? 0)),
+  }
 }
 
 export async function createFolder(

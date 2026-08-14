@@ -2,6 +2,7 @@ import { applyPattern } from '@kluis/shared'
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
 import * as tus from 'tus-js-client'
 import {
+  alsEntry,
   api,
   ApiError,
   bulkSamenvatting,
@@ -15,12 +16,18 @@ import {
   type SearchResult,
   type User,
 } from '../api.js'
+import { Detail } from '../components/Detail.js'
 import { Dialog } from '../components/Dialog.js'
+import { Kolomweergave } from '../components/Kolomweergave.js'
 import { Labels } from '../components/Labels.js'
 import { Mapkiezer } from '../components/Mapkiezer.js'
+import { Raster } from '../components/Raster.js'
 import { Schil } from '../components/Schil.js'
 import { useSelectie } from '../components/selectie.js'
 import { Sleepkader } from '../components/Sleepkader.js'
+import { Uiterlijk } from '../components/Uiterlijk.js'
+import { sorteer, useWeergave, KOLOMMEN, type Kolom } from '../components/weergave.js'
+import { Weergavebalk } from '../components/Weergavebalk.js'
 import {
   DuoBestand,
   DuoDelen,
@@ -50,6 +57,7 @@ type Dialoog =
   | { soort: 'kopieer' }
   | { soort: 'patroon' }
   | { soort: 'labels' }
+  | { soort: 'uiterlijk'; entry: Entry }
   | null
 
 /** /f/<id> in de adresbalk, en alles anders betekent de hoofdmap. */
@@ -71,9 +79,11 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
   const [officeAan, setOfficeAan] = useState(false)
   const [bandWeg, setBandWeg] = useState(() => localStorage.getItem(BAND_WEG) === 'ja')
   const [melding, setMelding] = useState<string | null>(null)
+  const [detail, setDetail] = useState<Entry | null>(null)
   const bestandKiezer = useRef<HTMLInputElement>(null)
   const mapKiezer = useRef<HTMLInputElement>(null)
-  const tabelRef = useRef<HTMLTableSectionElement>(null)
+  const tabelRef = useRef<HTMLElement>(null)
+  const sleepKolom = useRef<number | null>(null)
 
   const laden = useCallback(async (id: string) => {
     try {
@@ -266,18 +276,17 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
   const omvang = kinderen.reduce((totaal, k) => totaal + (k.size ?? 0), 0)
   const huidigeNaam = folder?.node.name || 'Alle bestanden'
 
+  const { voorkeur, zet: zetWeergave } = useWeergave(folderId, kinderen)
+  const zichtbareKolommen = voorkeur.kolommen
+
+  /** De kolomweergave laat je door de boom lopen; de rest van de pagina volgt. */
+  const setDetailMap = (id: string) => setFolderId(id)
+
   const rijen: Entry[] = treffers
-    ? treffers.map((t) => ({
-        id: t.id,
-        kind: t.kind,
-        name: t.name,
-        size: t.size,
-        mime: t.mime,
-        updatedAt: new Date().toISOString(),
-        level: null,
-        tags: [],
-      }))
-    : kinderen
+    ? treffers.map((t) =>
+        alsEntry({ id: t.id, kind: t.kind, name: t.name, size: t.size, mime: t.mime }),
+      )
+    : sorteer(kinderen, voorkeur)
 
   const { gekozen, klik, wis, kop, zet } = useSelectie(
     folderId,
@@ -337,6 +346,79 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
   const gekozenRijen = rijen.filter((rij) => gekozen.has(rij.id))
   const gezetteLabels = new Set(gekozenRijen.flatMap((rij) => rij.tags.map((tag) => tag.id)))
 
+  // Welke kolom hoort bij welke sortering, zodat een klik op de kop hetzelfde
+  // doet als de keuze in het menu.
+  const SORTEERBAAR: Partial<Record<Kolom, 'grootte' | 'datum' | 'eigenaar'>> = {
+    grootte: 'grootte',
+    gewijzigd: 'datum',
+    eigenaar: 'eigenaar',
+  }
+  const sorteersleutel = zichtbareKolommen.find(
+    (kolom) => SORTEERBAAR[kolom] === voorkeur.sorteer,
+  )
+
+  function sorteerOp(kolom: Kolom) {
+    const sleutel = SORTEERBAAR[kolom]
+    if (!sleutel) return
+    zetWeergave(
+      voorkeur.sorteer === sleutel
+        ? { oplopend: !voorkeur.oplopend }
+        : { sorteer: sleutel, oplopend: true },
+    )
+  }
+
+  function verplaatsKolom(naar: number) {
+    const van = sleepKolom.current
+    if (van === null || van === naar) return
+    const volgorde = [...voorkeur.kolommen]
+    volgorde.splice(naar, 0, ...volgorde.splice(van, 1))
+    sleepKolom.current = null
+    zetWeergave({ kolommen: volgorde })
+  }
+
+  function beginBreedte(event: React.PointerEvent, kolom: Kolom) {
+    event.preventDefault()
+    const kop = (event.target as HTMLElement).closest('th')!
+    const begin = event.clientX
+    const start = kop.getBoundingClientRect().width
+
+    const beweeg = (e: PointerEvent) => {
+      kop.style.width = `${Math.max(70, start + e.clientX - begin)}px`
+    }
+    const los = (e: PointerEvent) => {
+      removeEventListener('pointermove', beweeg)
+      removeEventListener('pointerup', los)
+      zetWeergave({
+        breedtes: { ...voorkeur.breedtes, [kolom]: Math.max(70, start + e.clientX - begin) },
+      })
+    }
+    addEventListener('pointermove', beweeg)
+    addEventListener('pointerup', los)
+  }
+
+  function cel(entry: Entry, kolom: Kolom, pad: string | null) {
+    switch (kolom) {
+      case 'toegang':
+        return entry.level ? (
+          <span className="chip">{entry.level}</span>
+        ) : (
+          <span className="merkje-grijs">doorgang</span>
+        )
+      case 'grootte':
+        return entry.size === null ? '' : grootte(entry.size)
+      case 'gewijzigd':
+        return pad ?? opgemaakt.format(new Date(entry.updatedAt))
+      case 'eigenaar':
+        return entry.owner ?? ''
+      case 'labels':
+        return entry.tags.map((tag) => (
+          <span key={tag.id} className={`label ${tag.color}`}>
+            {tag.name}
+          </span>
+        ))
+    }
+  }
+
   return (
     <Schil
       user={user}
@@ -344,6 +426,11 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
       kruimel={huidigeNaam}
       zoekterm={zoekterm}
       onZoek={setZoekterm}
+      onGaNaar={(id) => {
+        setZoekterm('')
+        setFolderId(id)
+      }}
+      huidigeMap={folder?.node.id}
     >
       {fout && <p className="fout">{fout}</p>}
       {melding && (
@@ -470,16 +557,12 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
                 folder &&
                 setDialoog({
                   soort: 'delen',
-                  entry: {
+                  entry: alsEntry({
                     id: folder.node.id,
                     kind: 'folder',
                     name: huidigeNaam,
-                    size: null,
-                    mime: null,
-                    updatedAt: new Date().toISOString(),
                     level: folder.node.level,
-                    tags: [],
-                  },
+                  }),
                 })
               }
             >
@@ -550,145 +633,200 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
         </>
       )}
 
-      <section
-        className="paneel"
-        onDragOver={(e) => {
-          e.preventDefault()
-          setSleept(true)
-        }}
-        onDragLeave={() => setSleept(false)}
-        onDrop={loslaten}
-      >
-        <header>
-          <h2>{treffers ? 'Gevonden' : 'Inhoud'}</h2>
-          <span className="rek" />
-          {bezig && <span className="bol aan">Uploaden: {bezig}</span>}
-        </header>
+      <div className={`werkgebied${detail ? ' met-detail' : ''}`}>
+        <section
+          className={`paneel${voorkeur.modus === 'compact' ? ' krap' : ''}`}
+          onDragOver={(e) => {
+            e.preventDefault()
+            setSleept(true)
+          }}
+          onDragLeave={() => setSleept(false)}
+          onDrop={loslaten}
+        >
+          <header>
+            <h2>{treffers ? 'Gevonden' : 'Inhoud'}</h2>
+            <span className="rek" />
+            {bezig && <span className="bol aan">Uploaden: {bezig}</span>}
+            {!treffers && <Weergavebalk voorkeur={voorkeur} zet={zetWeergave} />}
+          </header>
 
-        <table>
-          <thead>
-            <tr>
-              <th className="vink">
-                <input
-                  type="checkbox"
-                  aria-label="Alles in deze map"
-                  checked={rijen.length > 0 && gekozen.size === rijen.length}
-                  ref={(el) => {
-                    if (el) el.indeterminate = gekozen.size > 0 && gekozen.size < rijen.length
-                  }}
-                  onChange={(e) => kop(e.target.checked)}
-                />
-              </th>
-              <th>Naam</th>
-              <th>Toegang</th>
-              <th>Grootte</th>
-              <th>{treffers ? 'Pad' : 'Gewijzigd'}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody ref={tabelRef}>
-            {rijen.map((entry, index) => (
-              <tr
-                key={entry.id}
-                data-id={entry.id}
-                className={gekozen.has(entry.id) ? 'gekozen' : undefined}
-              >
-                <td className="vink">
-                  <input
-                    type="checkbox"
-                    aria-label={entry.name}
-                    checked={gekozen.has(entry.id)}
-                    onClick={(e) => klik(e, entry.id)}
-                    onChange={() => undefined}
-                  />
-                </td>
-                <td className="naam">
-                  <button onClick={() => void openen(entry)}>
-                    {entry.kind === 'folder' ? <IcoonMap size={17} /> : <IcoonBestand size={17} />}
-                    {entry.name}
-                  </button>
-                  {entry.tags.map((tag) => (
-                    <span key={tag.id} className={`label ${tag.color}`}>
-                      {tag.name}
-                    </span>
-                  ))}
-                </td>
-                <td>
-                  {entry.level ? (
-                    <span className="chip">{entry.level}</span>
-                  ) : (
-                    <span className="merkje-grijs">doorgang</span>
-                  )}
-                </td>
-                <td className="grijs">{entry.size === null ? '' : grootte(entry.size)}</td>
-                <td className="grijs">
-                  {treffers ? treffers[index]?.path : opgemaakt.format(new Date(entry.updatedAt))}
-                </td>
-                <td className="gereedschap">
-                  {entry.kind === 'file' && (
-                    <>
-                      <button className="tekstknop" onClick={() => void download(entry)}>
-                        Downloaden
-                      </button>
-                      <button
-                        className="tekstknop"
-                        onClick={() => setDialoog({ soort: 'versies', entry })}
-                      >
-                        Versies
-                      </button>
-                    </>
-                  )}
-                  {!treffers && mag('editor') && (
-                    <>
-                      <button
-                        className="tekstknop"
-                        onClick={() => setDialoog({ soort: 'delen', entry })}
-                      >
-                        Delen
-                      </button>
-                      <button className="tekstknop" onClick={() => hernoem(entry)}>
-                        Hernoemen
-                      </button>
-                      <button className="tekstknop" onClick={() => verwijder(entry)}>
-                        Verwijderen
-                      </button>
-                    </>
-                  )}
-                  {!treffers && mag('manager') && entry.kind === 'folder' && (
-                    <button
-                      className="tekstknop"
-                      onClick={() => setDialoog({ soort: 'rechten', entry })}
-                    >
-                      Rechten
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        {rijen.length === 0 && (
-          <p className="leeg">{treffers ? 'Niets gevonden.' : 'Deze map is leeg.'}</p>
-        )}
-
-        <Sleepkader vlak={tabelRef} rijen={kaders} onSelectie={sleepSelectie} />
-
-        {!treffers && mag('editor') && (
-          <div className="paneelvoet">
-            <div>
-              <h3>{sleept ? `Laat los om te uploaden naar ${huidigeNaam}` : 'Slepen werkt ook'}</h3>
-              <p>
-                Laat bestanden of een hele map los op deze tabel. Mappen worden aangemaakt zoals ze
-                op je schijf staan.
-              </p>
+          {voorkeur.modus === 'kolommen' && !treffers ? (
+            <Kolomweergave
+              begin={folderId}
+              onOpenBestand={(entry) => void openen(entry)}
+              onKiesMap={setDetailMap}
+            />
+          ) : voorkeur.modus === 'raster' || voorkeur.modus === 'galerij' ? (
+            <div ref={(el) => { tabelRef.current = el }}>
+              <Raster
+                kinderen={rijen}
+                galerij={voorkeur.modus === 'galerij'}
+                gekozen={gekozen}
+                onKlik={klik}
+                onOpen={(entry) => void openen(entry)}
+              />
             </div>
-            <button className="knop" onClick={() => mapKiezer.current?.click()}>
-              Map kiezen
-            </button>
-          </div>
-        )}
-      </section>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th className="vink">
+                    <input
+                      type="checkbox"
+                      aria-label="Alles in deze map"
+                      checked={rijen.length > 0 && gekozen.size === rijen.length}
+                      ref={(el) => {
+                        if (el) el.indeterminate = gekozen.size > 0 && gekozen.size < rijen.length
+                      }}
+                      onChange={(e) => kop(e.target.checked)}
+                    />
+                  </th>
+                  <th>Naam</th>
+                  {zichtbareKolommen.map((kolom, index) => (
+                    <th
+                      key={kolom}
+                      draggable
+                      style={voorkeur.breedtes[kolom] ? { width: voorkeur.breedtes[kolom] } : undefined}
+                      onDragStart={() => (sleepKolom.current = index)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => verplaatsKolom(index)}
+                    >
+                      <button className="sorteerkop" onClick={() => sorteerOp(kolom)}>
+                        {kolom === 'gewijzigd' && treffers
+                          ? 'Pad'
+                          : KOLOMMEN.find((k) => k.sleutel === kolom)!.naam}
+                        {sorteersleutel === kolom && (
+                          <span className="pijltje">{voorkeur.oplopend ? '↑' : '↓'}</span>
+                        )}
+                      </button>
+                      <span
+                        className="greep"
+                        role="separator"
+                        aria-label="Kolombreedte"
+                        onPointerDown={(e) => beginBreedte(e, kolom)}
+                      />
+                    </th>
+                  ))}
+                  <th />
+                </tr>
+              </thead>
+              <tbody ref={(el) => { tabelRef.current = el }}>
+                {rijen.map((entry, index) => (
+                  <tr
+                    key={entry.id}
+                    data-id={entry.id}
+                    className={gekozen.has(entry.id) ? 'gekozen' : undefined}
+                  >
+                    <td className="vink">
+                      <input
+                        type="checkbox"
+                        aria-label={entry.name}
+                        checked={gekozen.has(entry.id)}
+                        onClick={(e) => klik(e, entry.id)}
+                        onChange={() => undefined}
+                      />
+                    </td>
+                    <td className="naam">
+                      <button onClick={() => void openen(entry)}>
+                        {entry.icon ? (
+                          <span className={`teken${entry.color ? ` ${entry.color}` : ''}`}>
+                            {entry.icon}
+                          </span>
+                        ) : entry.kind === 'folder' ? (
+                          <IcoonMap size={17} className={entry.color ?? undefined} />
+                        ) : (
+                          <IcoonBestand size={17} />
+                        )}
+                        {entry.name}
+                      </button>
+                    </td>
+                    {zichtbareKolommen.map((kolom) => (
+                      <td key={kolom} className={kolom === 'toegang' ? undefined : 'grijs'}>
+                        {cel(entry, kolom, treffers ? (treffers[index]?.path ?? null) : null)}
+                      </td>
+                    ))}
+                    <td className="gereedschap">
+                      <button className="tekstknop" onClick={() => setDetail(entry)}>
+                        Details
+                      </button>
+                      {entry.kind === 'file' && (
+                        <>
+                          <button className="tekstknop" onClick={() => void download(entry)}>
+                            Downloaden
+                          </button>
+                          <button
+                            className="tekstknop"
+                            onClick={() => setDialoog({ soort: 'versies', entry })}
+                          >
+                            Versies
+                          </button>
+                        </>
+                      )}
+                      {!treffers && mag('editor') && (
+                        <>
+                          <button
+                            className="tekstknop"
+                            onClick={() => setDialoog({ soort: 'delen', entry })}
+                          >
+                            Delen
+                          </button>
+                          <button className="tekstknop" onClick={() => hernoem(entry)}>
+                            Hernoemen
+                          </button>
+                          {entry.kind === 'folder' && (
+                            <button
+                              className="tekstknop"
+                              onClick={() => setDialoog({ soort: 'uiterlijk', entry })}
+                            >
+                              Uiterlijk
+                            </button>
+                          )}
+                          <button className="tekstknop" onClick={() => verwijder(entry)}>
+                            Verwijderen
+                          </button>
+                        </>
+                      )}
+                      {!treffers && mag('manager') && entry.kind === 'folder' && (
+                        <button
+                          className="tekstknop"
+                          onClick={() => setDialoog({ soort: 'rechten', entry })}
+                        >
+                          Rechten
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {rijen.length === 0 && voorkeur.modus !== 'kolommen' && (
+            <p className="leeg">{treffers ? 'Niets gevonden.' : 'Deze map is leeg.'}</p>
+          )}
+
+          <Sleepkader vlak={tabelRef} rijen={kaders} onSelectie={sleepSelectie} />
+
+          {!treffers && mag('editor') && (
+            <div className="paneelvoet">
+              <div>
+                <h3>
+                  {sleept ? `Laat los om te uploaden naar ${huidigeNaam}` : 'Slepen werkt ook'}
+                </h3>
+                <p>
+                  Laat bestanden of een hele map los op deze tabel. Mappen worden aangemaakt zoals
+                  ze op je schijf staan.
+                </p>
+              </div>
+              <button className="knop" onClick={() => mapKiezer.current?.click()}>
+                Map kiezen
+              </button>
+            </div>
+          )}
+        </section>
+
+        {detail && <Detail entry={detail} onSluit={() => setDetail(null)} />}
+      </div>
 
       <p className="voetnoot" style={{ margin: '18px 0 0' }}>
         Aangemeld als {user.displayName}.{' '}
@@ -768,6 +906,18 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
             ids={[...gekozen]}
             alGezet={gezetteLabels}
             onKlaar={() => void laden(folderId)}
+          />
+        </Dialog>
+      )}
+
+      {dialoog?.soort === 'uiterlijk' && (
+        <Dialog title={`Uiterlijk van ${dialoog.entry.name}`} onClose={() => setDialoog(null)}>
+          <Uiterlijk
+            entry={dialoog.entry}
+            onKlaar={() => {
+              setDialoog(null)
+              void laden(folderId)
+            }}
           />
         </Dialog>
       )}

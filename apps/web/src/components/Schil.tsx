@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, grootte, type Ruimte, type User } from '../api.js'
+import { Boom } from './Boom.js'
 import {
   DuoOpslag,
   IcoonAlleBestanden,
@@ -25,6 +26,9 @@ type Props = {
   kruimel?: string
   zoekterm?: string
   onZoek?: (term: string) => void
+  /** Aanwezig op de bestandspagina: dan komt de mappenboom in de zijbalk. */
+  onGaNaar?: (id: string) => void
+  huidigeMap?: string
   children: ReactNode
 }
 
@@ -39,7 +43,16 @@ const initialen = (naam: string) =>
  * De vaste omlijsting: bovenbalk met kruimels, zijbalk met navigatie, en het
  * werkvlak waar de pagina zelf in staat.
  */
-export function Schil({ user, actief, kruimel, zoekterm, onZoek, children }: Props) {
+export function Schil({
+  user,
+  actief,
+  kruimel,
+  zoekterm,
+  onZoek,
+  onGaNaar,
+  huidigeMap,
+  children,
+}: Props) {
   const [ruimte, setRuimte] = useState<Ruimte | null>(null)
 
   useEffect(() => {
@@ -127,6 +140,7 @@ export function Schil({ user, actief, kruimel, zoekterm, onZoek, children }: Pro
             <IcoonAlleBestanden size={17} />
             Alle bestanden
           </a>
+          {onGaNaar && <Boom id="root" actief={huidigeMap ?? ''} onKies={onGaNaar} />}
           <a className={`item${actief === 'links' ? ' actief' : ''}`} href="/links">
             <IcoonDelen size={17} />
             Gedeeld

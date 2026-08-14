@@ -124,6 +124,9 @@ export const nodes = pgTable('nodes', {
   name: text().notNull(),
   ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
   currentVersionId: uuid('current_version_id'),
+  /** Alleen uiterlijk, om een map in een lange lijst terug te vinden. */
+  color: text(),
+  icon: text(),
   createdAt: now(),
   updatedAt: now(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),

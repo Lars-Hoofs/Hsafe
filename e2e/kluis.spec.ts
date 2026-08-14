@@ -39,9 +39,10 @@ test('map maken, bestand uploaden, zoeken en delen', async ({ page, context }) =
 
   page.once('dialog', (dialoog) => void dialoog.accept('Projecten'))
   await page.getByRole('button', { name: 'Nieuwe map' }).click()
-  await expect(page.getByRole('button', { name: 'Projecten' })).toBeVisible()
+  const lijst = page.getByRole('table')
+  await expect(lijst.getByRole('button', { name: 'Projecten' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Projecten' }).click()
+  await lijst.getByRole('button', { name: 'Projecten' }).click()
   await expect(page.getByText('Deze map is leeg.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Bestanden', exact: true }).click()
@@ -53,13 +54,13 @@ test('map maken, bestand uploaden, zoeken en delen', async ({ page, context }) =
       mimeType: 'text/plain',
       buffer: Buffer.from('De vergadering besprak de begroting voor volgend jaar.'),
     })
-  await expect(page.getByRole('button', { name: 'notulen.txt' })).toBeVisible()
+  await expect(lijst.getByRole('button', { name: 'notulen.txt' })).toBeVisible()
 
   // Zoeken op de inhoud werkt pas als de worker het bestand heeft geindexeerd.
   await expect(async () => {
     await page.getByPlaceholder('Zoeken').fill('begroting')
     await expect(page.getByText(/resultaa?t(en)? voor begroting/)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'notulen.txt' })).toBeVisible()
+    await expect(lijst.getByRole('button', { name: 'notulen.txt' })).toBeVisible()
   }).toPass({ timeout: 30_000 })
 
   await page.getByPlaceholder('Zoeken').fill('')
@@ -92,14 +93,15 @@ test('verwijderen en terugzetten via de prullenbak', async ({ page }) => {
 
   page.once('dialog', (dialoog) => void dialoog.accept('Tijdelijk'))
   await page.getByRole('button', { name: 'Nieuwe map' }).click()
-  await expect(page.getByRole('button', { name: 'Tijdelijk' })).toBeVisible()
+  const lijst = page.getByRole('table')
+  await expect(lijst.getByRole('button', { name: 'Tijdelijk' })).toBeVisible()
 
   page.once('dialog', (dialoog) => void dialoog.accept())
   await page
     .getByRole('row', { name: /Tijdelijk/ })
     .getByRole('button', { name: 'Verwijderen' })
     .click()
-  await expect(page.getByRole('button', { name: 'Tijdelijk' })).toHaveCount(0)
+  await expect(lijst.getByRole('button', { name: 'Tijdelijk' })).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Prullenbak' }).click()
   await expect(page.getByRole('heading', { name: 'Prullenbak' })).toBeVisible()
@@ -110,7 +112,7 @@ test('verwijderen en terugzetten via de prullenbak', async ({ page }) => {
   await expect(page.getByText('De prullenbak is leeg.')).toBeVisible()
 
   await page.getByRole('link', { name: 'Alle bestanden' }).click()
-  await expect(page.getByRole('button', { name: 'Tijdelijk' })).toBeVisible()
+  await expect(lijst.getByRole('button', { name: 'Tijdelijk' })).toBeVisible()
 })
 
 test('een selectie in bulk hernoemen en als zip ophalen', async ({ page }) => {
@@ -121,7 +123,7 @@ test('een selectie in bulk hernoemen en als zip ophalen', async ({ page }) => {
 
   page.once('dialog', (dialoog) => void dialoog.accept('Bulk'))
   await page.getByRole('button', { name: 'Nieuwe map' }).click()
-  await page.getByRole('button', { name: 'Bulk', exact: true }).click()
+  await page.getByRole('table').getByRole('button', { name: 'Bulk', exact: true }).click()
 
   await page.getByRole('button', { name: 'Bestanden', exact: true }).click()
   await page
@@ -134,7 +136,7 @@ test('een selectie in bulk hernoemen en als zip ophalen', async ({ page }) => {
         buffer: Buffer.from(`inhoud van ${naam}`),
       })),
     )
-  await expect(page.getByRole('button', { name: 'drie.txt' })).toBeVisible()
+  await expect(page.getByRole('table').getByRole('button', { name: 'drie.txt' })).toBeVisible()
 
   // Het vinkje in de kop kiest alles in deze map.
   await page.getByLabel('Alles in deze map').click()
@@ -145,13 +147,48 @@ test('een selectie in bulk hernoemen en als zip ophalen', async ({ page }) => {
   const venster = page.getByRole('dialog')
   await venster.getByLabel('Patroon').fill('stuk-{n}')
   await venster.getByRole('button', { name: 'Hernoemen' }).click()
-  await expect(page.getByRole('button', { name: 'stuk-1.txt' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'stuk-3.txt' })).toBeVisible()
+  const tabel = page.getByRole('table')
+  await expect(tabel.getByRole('button', { name: 'stuk-1.txt' })).toBeVisible()
+  await expect(tabel.getByRole('button', { name: 'stuk-3.txt' })).toBeVisible()
 
   await page.getByLabel('Alles in deze map').click()
   const download = page.waitForEvent('download')
   await balk.getByRole('button', { name: 'Downloaden als zip' }).click()
   expect((await download).suggestedFilename()).toBe('Bulk.zip')
+})
+
+test('van weergave wisselen en een map een kleur geven', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('E-mailadres').fill(BEHEERDER)
+  await page.getByLabel('Wachtwoord').fill(WACHTWOORD)
+  await page.getByRole('button', { name: 'Aanmelden' }).click()
+
+  page.once('dialog', (dialoog) => void dialoog.accept('Weergave'))
+  await page.getByRole('button', { name: 'Nieuwe map' }).click()
+  await page.getByRole('table').getByRole('button', { name: 'Weergave', exact: true }).click()
+
+  page.once('dialog', (dialoog) => void dialoog.accept('Binnenin'))
+  await page.getByRole('button', { name: 'Nieuwe map' }).click()
+
+  await page
+    .getByRole('row', { name: /Binnenin/ })
+    .getByRole('button', { name: 'Uiterlijk' })
+    .click()
+  const venster = page.getByRole('dialog')
+  await venster.getByRole('button', { name: 'groen' }).click()
+  await venster.getByRole('button', { name: '💰' }).click()
+  await venster.getByRole('button', { name: 'Bewaren' }).click()
+  await expect(page.getByRole('table').getByText('💰')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Raster', exact: true }).click()
+  await expect(page.locator('.tegelkaart')).toHaveCount(1)
+
+  await page.getByRole('button', { name: 'Kolommen', exact: true }).click()
+  await expect(page.locator('.kolom')).toHaveCount(1)
+
+  // De keuze hoort deze map te overleven; hij staat per map opgeslagen.
+  await page.reload()
+  await expect(page.locator('.kolom')).toHaveCount(1)
 })
 
 test('beheer toont gebruikers en de audit log', async ({ page }) => {

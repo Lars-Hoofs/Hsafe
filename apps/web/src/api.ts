@@ -61,6 +61,28 @@ export type Entry = {
   updatedAt: string
   level: PermissionLevel | null
   tags: { id: string; name: string; color: string }[]
+  owner: string | null
+  color: string | null
+  icon: string | null
+  hasFolders: boolean
+  hasThumbnail: boolean
+}
+
+/** Een rij die niet uit een maplijst komt, met alles wat de lijst wel invult. */
+export function alsEntry(deel: Partial<Entry> & Pick<Entry, 'id' | 'kind' | 'name'>): Entry {
+  return {
+    size: null,
+    mime: null,
+    updatedAt: new Date().toISOString(),
+    level: null,
+    tags: [],
+    owner: null,
+    color: null,
+    icon: null,
+    hasFolders: false,
+    hasThumbnail: false,
+    ...deel,
+  }
 }
 
 /** Wat een bulkactie per knoop terugmeldt. */

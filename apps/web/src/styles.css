@@ -1392,6 +1392,596 @@ button.kleur.aan {
   width: 45%;
 }
 
+/* ── Weergaven ───────────────────────────────────────────────────────────── */
+
+.werkgebied {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.werkgebied.met-detail {
+  grid-template-columns: minmax(0, 1fr) 288px;
+}
+
+.weergavebalk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modusgroep {
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--lijn);
+  border-radius: var(--r-klein);
+  background: var(--band);
+}
+
+.modusgroep button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--grijs);
+  cursor: pointer;
+}
+
+.modusgroep button.aan {
+  background: var(--kaart);
+  color: var(--inkt);
+  box-shadow: 0 1px 2px rgb(23 25 28 / 8%);
+}
+
+.menuhouder {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 25;
+  width: 216px;
+  padding: 6px;
+  border: 1px solid var(--lijn);
+  border-radius: var(--r-klein);
+  background: var(--kaart);
+  box-shadow: 0 8px 24px rgb(23 25 28 / 12%);
+}
+
+.menukop {
+  margin: 8px 0 4px;
+  padding: 0 8px;
+  color: var(--grijs);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.menu > button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--inkt);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu > button:hover {
+  background: var(--werkvlak);
+}
+
+.menu > button.aan {
+  font-weight: 500;
+}
+
+.menu > button .rek {
+  color: var(--grijs);
+  font-size: 12px;
+  text-align: right;
+}
+
+.menuvink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.menuvoet {
+  margin: 8px 8px 4px;
+  color: var(--grijs-licht);
+  font-size: 11.5px;
+}
+
+/* Kolomkoppen: sorteren op de kop, verslepen om de volgorde te wisselen, en
+ * een greep aan de rechterrand om de breedte te zetten. */
+thead th {
+  position: relative;
+}
+
+.sorteerkop {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sorteerkop .pijltje {
+  color: var(--inkt);
+}
+
+.greep {
+  position: absolute;
+  top: 4px;
+  right: -3px;
+  bottom: 4px;
+  width: 7px;
+  cursor: col-resize;
+}
+
+.greep:hover::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 1px;
+  background: var(--grijs-licht);
+}
+
+.paneel.krap tbody td {
+  padding: 5px 12px;
+  font-size: 13px;
+}
+
+/* Raster en galerij */
+
+.raster,
+.galerij {
+  display: grid;
+  gap: 10px;
+  padding: 4px 8px 8px;
+}
+
+.raster {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+}
+
+.galerij {
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+}
+
+.tegelkaart {
+  position: relative;
+  border: 1px solid var(--lijn);
+  border-radius: var(--r-tegel);
+  background: var(--kaart);
+}
+
+.tegelkaart.gekozen {
+  border-color: var(--blauw);
+  background: #eef4fe;
+}
+
+.tegelkaart > input[type='checkbox'] {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  opacity: 0;
+}
+
+.tegelkaart:hover > input[type='checkbox'],
+.tegelkaart.gekozen > input[type='checkbox'] {
+  opacity: 1;
+}
+
+.tegelkaart .opening {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 10px 12px;
+  border: 0;
+  border-radius: var(--r-tegel);
+  background: none;
+  color: var(--inkt);
+  font: inherit;
+  cursor: pointer;
+}
+
+.vlakje {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-klein);
+  background: var(--band);
+  color: var(--grijs);
+  overflow: hidden;
+}
+
+.galerij .vlakje {
+  aspect-ratio: 1;
+}
+
+.vlakje img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.vlakje .teken {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.tegelnaam {
+  width: 100%;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.tegelmeta {
+  color: var(--grijs);
+  font-size: 12px;
+}
+
+/* Kolomweergave */
+
+.kolomweergave {
+  display: flex;
+  overflow-x: auto;
+  margin: 0 8px 8px;
+  border: 1px solid var(--lijn);
+  border-radius: var(--r-klein);
+  min-height: 300px;
+}
+
+.kolom {
+  flex: none;
+  width: 218px;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.kolom + .kolom {
+  border-left: 1px solid var(--lijn);
+}
+
+.kolomrij {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--inkt);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kolomrij:hover {
+  background: var(--werkvlak);
+}
+
+.kolomrij.aan {
+  background: var(--chip);
+  color: var(--chip-inkt);
+}
+
+.kolomrij .naam {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kolomrij svg {
+  flex: none;
+  color: var(--grijs);
+}
+
+/* Mappenboom in de zijbalk */
+
+.boom {
+  margin: 2px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tak {
+  display: flex;
+  align-items: center;
+  border-radius: 7px;
+}
+
+.tak.aan {
+  background: var(--band);
+}
+
+.tak .klap {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 22px;
+  border: 0;
+  background: none;
+  color: var(--grijs-licht);
+  cursor: pointer;
+}
+
+.tak .klap:disabled {
+  cursor: default;
+}
+
+.tak .naam {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1 1 auto;
+  padding: 4px 6px;
+  border: 0;
+  background: none;
+  color: var(--inkt-zacht);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tak .naam:hover {
+  color: var(--inkt);
+}
+
+.tak .naam svg {
+  flex: none;
+  color: var(--grijs-licht);
+}
+
+/* Kleuren op een map, in elke weergave dezelfde */
+
+svg.blauw,
+.teken.blauw {
+  color: var(--op-blauw);
+}
+
+svg.groen,
+.teken.groen {
+  color: var(--op-groen);
+}
+
+svg.roze,
+.teken.roze {
+  color: var(--op-roze);
+}
+
+svg.amber,
+.teken.amber {
+  color: var(--op-amber);
+}
+
+svg.paars,
+.teken.paars {
+  color: #7c3aed;
+}
+
+svg.grijs,
+.teken.grijs {
+  color: var(--grijs);
+}
+
+.vlakje.blauw {
+  background: var(--tegel-blauw);
+  color: var(--op-blauw);
+}
+
+.vlakje.groen {
+  background: var(--tegel-groen);
+  color: var(--op-groen);
+}
+
+.vlakje.roze {
+  background: var(--tegel-roze);
+  color: var(--op-roze);
+}
+
+.vlakje.amber {
+  background: var(--tegel-amber);
+  color: var(--op-amber);
+}
+
+.vlakje.paars {
+  background: #efe7fd;
+  color: #7c3aed;
+}
+
+.vlakje.grijs {
+  background: var(--band);
+  color: var(--grijs);
+}
+
+button.kleur.paars {
+  background: #efe7fd;
+}
+
+button.kleur.geen {
+  background: repeating-linear-gradient(45deg, #fff, #fff 3px, var(--lijn) 3px, var(--lijn) 5px);
+}
+
+.tekens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 16px;
+}
+
+button.teken-keuze {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--lijn);
+  border-radius: var(--r-klein);
+  background: var(--kaart);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+button.teken-keuze.aan {
+  border-color: var(--inkt);
+}
+
+.proef {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.proef .vlakje {
+  width: 54px;
+  height: 44px;
+  aspect-ratio: auto;
+}
+
+/* Detailpaneel */
+
+.detail {
+  align-self: start;
+  position: sticky;
+  top: 0;
+  padding: 14px 16px 18px;
+  border: 1px solid var(--lijn);
+  border-radius: var(--r-kaart);
+  background: var(--kaart);
+}
+
+.detail header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.detail header h2 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 14px;
+}
+
+.detailkop {
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.detailkop img {
+  width: 100%;
+  max-height: 150px;
+  object-fit: cover;
+  border-radius: var(--r-klein);
+}
+
+.detailkop .vlakje {
+  aspect-ratio: 16 / 10;
+}
+
+.detailkop h3 {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.detail dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 5px 12px;
+  margin: 0 0 16px;
+  font-size: 12.5px;
+}
+
+.detail dt {
+  color: var(--grijs);
+}
+
+.detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail h4 {
+  margin: 0 0 7px;
+  font-size: 12px;
+  color: var(--grijs);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.detaillijst {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.detaillijst li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--lijn-zacht);
+}
+
+.detaillijst li:last-child {
+  border-bottom: 0;
+}
+
+.labelrij {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0 0 16px;
+}
+
+.labelrij .label {
+  margin-left: 0;
+}
+
+@media (max-width: 1200px) {
+  .werkgebied.met-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 900px) {
   .schil {
     grid-template-columns: 1fr;

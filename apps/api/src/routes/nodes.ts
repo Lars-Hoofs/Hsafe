@@ -1,10 +1,20 @@
 import { InvalidNameError, normalizeName } from '@kluis/shared'
+import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { audit } from '../audit.js'
 import { onNode, onNodeBrowse } from '../authz/policies.js'
 import { requireLevel } from '../authz/permissions.js'
-import { ROOT_NODE_ID } from '../db/schema.js'
-import { copy, createFolder, listChildren, move, pathTo, rename, trash } from '../files/tree.js'
+import { nodes, ROOT_NODE_ID } from '../db/schema.js'
+import {
+  copy,
+  createFolder,
+  listChildren,
+  move,
+  pathTo,
+  rename,
+  subtreeSize,
+  trash,
+} from '../files/tree.js'
 import { badRequest, forbidden } from '../http/errors.js'
 import { defineRoute, type Route } from '../http/route.js'
 
@@ -77,22 +87,88 @@ const create = defineRoute({
   },
 })
 
+/** De kleuren die een map mag dragen; vrije tekst zou de stylesheet openzetten. */
+const KLEUREN = ['blauw', 'groen', 'roze', 'amber', 'paars', 'grijs'] as const
+
 const renameRoute = defineRoute({
   method: 'PATCH',
   url: '/api/nodes/:id',
   params,
-  body: z.object({ name }),
+  body: z.object({
+    name: name.optional(),
+    color: z.enum(KLEUREN).nullable().optional(),
+    // Een enkel teken, zodat er geen zin in het mapje past. De lengte in
+    // codepoints en niet in bytes: een emoji is er een, maar telt er vier.
+    icon: z
+      .string()
+      .refine((waarde) => [...waarde].length <= 2, 'Hooguit twee tekens')
+      .nullable()
+      .optional(),
+  }),
   policy: onNode('editor', (input: { params: { id: string } }) => input.params.id),
   async handler({ input, extra, app, req }) {
-    const before = extra.node.name
-    const node = await rename(app.db, extra.node, input.body.name)
-    await audit(app.db, req, {
-      action: 'node.renamed',
-      actorId: extra.user.id,
-      nodeId: node.id,
-      detail: { from: before, to: node.name },
-    })
+    let node = extra.node
+
+    if (input.body.name !== undefined && input.body.name !== node.name) {
+      const before = node.name
+      node = await rename(app.db, node, input.body.name)
+      await audit(app.db, req, {
+        action: 'node.renamed',
+        actorId: extra.user.id,
+        nodeId: node.id,
+        detail: { from: before, to: node.name },
+      })
+    }
+
+    if (input.body.color !== undefined || input.body.icon !== undefined) {
+      const [rij] = await app.db
+        .update(nodes)
+        .set({
+          ...(input.body.color === undefined ? {} : { color: input.body.color }),
+          ...(input.body.icon === undefined ? {} : { icon: input.body.icon || null }),
+        })
+        .where(eq(nodes.id, node.id))
+        .returning()
+      node = rij!
+    }
+
     return { node }
+  },
+})
+
+const omvang = defineRoute({
+  method: 'GET',
+  url: '/api/nodes/:id/omvang',
+  params,
+  policy: onNode('viewer', (input: { params: { id: string } }) => input.params.id),
+  async handler({ extra, app }) {
+    if (extra.node.kind !== 'folder') throw badRequest('not_a_folder', 'Dit is geen map')
+    return subtreeSize(app.db, extra.node.id)
+  },
+})
+
+/**
+ * Alleen de submappen. De boom in de zijbalk en de kolomweergave klappen per
+ * niveau uit, en die hebben niets aan de bestanden en hun versies.
+ */
+const submappen = defineRoute({
+  method: 'GET',
+  url: '/api/nodes/:id/mappen',
+  params,
+  policy: onNodeBrowse((input: { params: { id: string } }) => input.params.id),
+  async handler({ extra, app }) {
+    const kinderen = await listChildren(app.db, extra.user, extra.node.id, extra.level)
+    return {
+      folders: kinderen
+        .filter((kind) => kind.kind === 'folder')
+        .map((kind) => ({
+          id: kind.id,
+          name: kind.name,
+          color: kind.color,
+          icon: kind.icon,
+          hasFolders: kind.hasFolders,
+        })),
+    }
   },
 })
 
@@ -157,4 +233,13 @@ const remove = defineRoute({
   },
 })
 
-export const nodeRoutes: Route[] = [browse, create, renameRoute, moveRoute, copyRoute, remove]
+export const nodeRoutes: Route[] = [
+  browse,
+  create,
+  renameRoute,
+  moveRoute,
+  copyRoute,
+  remove,
+  omvang,
+  submappen,
+]
