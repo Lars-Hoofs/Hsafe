@@ -105,6 +105,18 @@ export const sessions = pgTable('sessions', {
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
 })
 
+export const appPasswords = pgTable('app_passwords', {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  name: text().notNull(),
+  tokenHash: text('token_hash').notNull().unique(),
+  createdAt: now(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+})
+
 export const nodes = pgTable('nodes', {
   id: uuid().primaryKey().defaultRandom(),
   parentId: uuid('parent_id'),

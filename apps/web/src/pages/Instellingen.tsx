@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, ApiError, grootte, type Ruimte, type User } from '../api.js'
+import { api, ApiError, grootte, opgemaakt, type Ruimte, type User } from '../api.js'
 
 export function Instellingen({ user }: { user: User }) {
   return (
@@ -18,6 +18,7 @@ export function Instellingen({ user }: { user: User }) {
         <Opslag />
         <Wachtwoord />
         <Tweefactor user={user} />
+        <AppWachtwoorden />
       </main>
     </>
   )
@@ -84,6 +85,90 @@ function Wachtwoord() {
         <input type="password" value={nieuw} onChange={(e) => setNieuw(e.target.value)} />
       </label>
       <button onClick={() => void wijzig()}>Wijzigen</button>
+    </section>
+  )
+}
+
+type AppWachtwoord = { id: string; name: string; createdAt: string; lastUsedAt: string | null }
+
+function AppWachtwoorden() {
+  const [lijst, setLijst] = useState<AppWachtwoord[]>([])
+  const [davUrl, setDavUrl] = useState('')
+  const [naam, setNaam] = useState('')
+  const [nieuw, setNieuw] = useState<{ username: string; password: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const laden = () =>
+    api
+      .get<{ appPasswords: AppWachtwoord[]; davUrl: string }>('/api/app-passwords')
+      .then((antwoord) => {
+        setLijst(antwoord.appPasswords)
+        setDavUrl(antwoord.davUrl)
+      })
+
+  useEffect(() => {
+    void laden().catch(() => setLijst([]))
+  }, [])
+
+  async function maak() {
+    setError(null)
+    try {
+      const antwoord = await api.post<{ username: string; password: string }>(
+        '/api/app-passwords',
+        { name: naam },
+      )
+      setNieuw(antwoord)
+      setNaam('')
+      await laden()
+    } catch (probleem) {
+      setError(probleem instanceof ApiError ? probleem.message : 'Aanmaken mislukt')
+    }
+  }
+
+  return (
+    <section>
+      <h2>App-wachtwoorden</h2>
+      <p className="uitleg">
+        Voor het koppelen van Verkenner, Finder, Cyberduck of rclone via WebDAV. Zo'n programma
+        bewaart inloggegevens in platte tekst en kan niet met tweefactor overweg, dus geef het een
+        eigen wachtwoord dat je los kunt intrekken. Serveradres: <code>{davUrl}</code>
+      </p>
+      {error && <p className="notice">{error}</p>}
+
+      {nieuw && (
+        <div className="melding">
+          <p>Vul dit in bij je programma. Het wachtwoord is hierna niet meer op te vragen.</p>
+          <pre>
+            gebruiker: {nieuw.username}
+            {'\n'}wachtwoord: {nieuw.password}
+          </pre>
+        </div>
+      )}
+
+      <div className="veldrij">
+        <label>
+          <span>Naam, bijvoorbeeld het apparaat</span>
+          <input value={naam} onChange={(e) => setNaam(e.target.value)} />
+        </label>
+        <button onClick={() => void maak()} disabled={naam.trim() === ''}>
+          Aanmaken
+        </button>
+      </div>
+
+      <ul>
+        {lijst.map((item) => (
+          <li key={item.id}>
+            {item.name}, laatst gebruikt{' '}
+            {item.lastUsedAt ? opgemaakt.format(new Date(item.lastUsedAt)) : 'nooit'}{' '}
+            <button
+              className="link"
+              onClick={() => void api.del(`/api/app-passwords/${item.id}`).then(() => void laden())}
+            >
+              intrekken
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

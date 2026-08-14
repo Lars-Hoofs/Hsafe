@@ -4,13 +4,14 @@ import { join } from 'node:path'
 import { normalizeName } from '@kluis/shared'
 import { FileStore } from '@tus/file-store'
 import { Server } from '@tus/server'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { resolveSession, SESSION_COOKIE } from '../auth/session.js'
 import { hashToken } from '../auth/tokens.js'
 import { resolveShare, verifyGrant, withinShare } from './share.js'
 import { requireLevel } from '../authz/permissions.js'
+import { attachVersion } from './attach.js'
 import { pastErnog } from './quota.js'
-import { auditLog, fileVersions, nodes } from '../db/schema.js'
+import { auditLog, nodes } from '../db/schema.js'
 import type { AppContext } from '../http/route.js'
 import type { Storage } from '../storage/storage.js'
 
@@ -154,7 +155,13 @@ export function createUploadServer(ctx: AppContext, storage: Storage): Server {
       const blob = await storage.adopt(join(incoming, upload.id))
       await rm(join(incoming, `${upload.id}.json`), { force: true })
 
-      const { node, versionId } = await attachVersion(ctx, { parentId, name, userId, mime, blob })
+      const { node, versionId } = await attachVersion(ctx.db, ctx.config, {
+        parentId,
+        name,
+        userId,
+        mime,
+        blob,
+      })
       await ctx.jobs.verwerkVersie(versionId)
       await ctx.db.insert(auditLog).values({
         action: 'node.uploaded',
@@ -167,63 +174,4 @@ export function createUploadServer(ctx: AppContext, storage: Storage): Server {
   })
 
   return server
-}
-
-type Blob = { key: string; size: number; checksum: string }
-
-/**
- * Zet de geuploade inhoud vast aan een knoop. Bestaat er al een bestand met
- * deze naam in deze map, dan wordt dit een nieuwe versie ervan; anders komt er
- * een nieuwe knoop. Overschrijven verliest dus nooit de vorige inhoud.
- */
-async function attachVersion(
-  ctx: AppContext,
-  input: { parentId: string; name: string; userId: string; mime: string; blob: Blob },
-) {
-  const [existing] = await ctx.db
-    .select()
-    .from(nodes)
-    .where(
-      and(eq(nodes.parentId, input.parentId), eq(nodes.name, input.name), isNull(nodes.deletedAt)),
-    )
-    .limit(1)
-
-  if (existing && existing.kind !== 'file') {
-    throw tusError(409, 'Er bestaat hier al een map met die naam')
-  }
-
-  const node =
-    existing ??
-    (
-      await ctx.db
-        .insert(nodes)
-        .values({ parentId: input.parentId, kind: 'file', name: input.name, ownerId: input.userId })
-        .returning()
-    )[0]!
-
-  const versions = await ctx.db.execute<{ next: number }>(
-    sql`SELECT coalesce(max(version), 0) + 1 AS next FROM file_versions WHERE node_id = ${node.id}`,
-  )
-  const next = versions[0]?.next ?? 1
-
-  const [version] = await ctx.db
-    .insert(fileVersions)
-    .values({
-      nodeId: node.id,
-      version: next,
-      storageKey: input.blob.key,
-      size: input.blob.size,
-      mime: input.mime,
-      checksum: input.blob.checksum,
-      scanStatus: ctx.config.CLAMAV_HOST ? 'pending' : 'skipped',
-      createdBy: input.userId,
-    })
-    .returning()
-
-  await ctx.db
-    .update(nodes)
-    .set({ currentVersionId: version!.id, updatedAt: new Date() })
-    .where(eq(nodes.id, node.id))
-
-  return { node, versionId: version!.id }
 }

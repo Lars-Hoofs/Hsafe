@@ -3,7 +3,7 @@
 Self-hosted bestandsplatform voor een organisatie. Mappen met rechten per map,
 resumable uploads, versiegeschiedenis, prullenbak, deellinks met wachtwoord en
 vervaldatum, zoeken door namen en door de inhoud van documenten, voorbeelden
-van afbeeldingen en pdf's, tweefactor en een audit log.
+van afbeeldingen en pdf's, tweefactor, quota, WebDAV en een audit log.
 
 Een installatie bedient een organisatie: geen tenants, geen
 organisatie-scoping, geen subdomein-routing. Wie een tweede organisatie wil,
@@ -79,6 +79,7 @@ getest.
 - `SECURITY.md` - dreigingsmodel en wat expliciet niet beschermd wordt
 - `docs/decisions.md` - gemaakte keuzes en waarom
 - `docs/backup.md` - backup en restore
+- `docs/webdav.md` - koppelen met Verkenner, Cyberduck of rclone
 - `docs/upgrade.md` - upgraden en databasemigraties
 - `PROGRESS.md` - stand van zaken
 

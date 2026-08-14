@@ -95,12 +95,10 @@ describe('quotum afdwingen', () => {
   async function appMetQuotum(bytes: number) {
     const { sql, db } = connect()
     const storage = new LocalStorage('/tmp/kluis-test-storage')
-    const app = await buildApp(
-      testConfig({ DEFAULT_QUOTA_BYTES: String(bytes) }),
-      db,
-      storage,
-      { async verwerkVersie() {}, async close() {} },
-    )
+    const app = await buildApp(testConfig({ DEFAULT_QUOTA_BYTES: String(bytes) }), db, storage, {
+      async verwerkVersie() {},
+      async close() {},
+    })
     return { app, db, sql }
   }
 
@@ -141,7 +139,11 @@ describe('quotum afdwingen', () => {
         headers: {
           'tus-resumable': '1.0.0',
           'upload-length': '30',
-          'upload-metadata': metadata({ shareToken: token, parentId: map.id, filename: 'groot.txt' }),
+          'upload-metadata': metadata({
+            shareToken: token,
+            parentId: map.id,
+            filename: 'groot.txt',
+          }),
         },
       })
       expect(eerste.status).toBe(413)

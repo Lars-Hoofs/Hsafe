@@ -11,6 +11,7 @@ import { errorHandler, registerRoutes, type AppContext } from './http/route.js'
 import { createUploadServer } from './files/uploads.js'
 import { accountRoutes } from './routes/account.js'
 import { adminRoutes } from './routes/admin.js'
+import { appPasswordRoutes } from './routes/app-passwords.js'
 import { authRoutes } from './routes/auth.js'
 import { permissionRoutes } from './routes/permissions.js'
 import { searchRoutes, thumbnailRoute } from './routes/search.js'
@@ -21,6 +22,7 @@ import { versionRoutes } from './routes/versions.js'
 import { downloadRoute, downloadUrlRoute } from './routes/downloads.js'
 import { nodeRoutes } from './routes/nodes.js'
 import { LocalStorage, type Storage } from './storage/storage.js'
+import { registerWebdav } from './webdav/server.js'
 
 export async function buildApp(
   config: Config,
@@ -76,6 +78,7 @@ export async function buildApp(
     ...authRoutes,
     ...accountRoutes,
     ...totpRoutes,
+    ...appPasswordRoutes,
     ...adminRoutes,
     ...nodeRoutes,
     ...permissionRoutes,
@@ -100,6 +103,12 @@ export async function buildApp(
     })
   }
   errorHandler(app)
+
+  // Als laatste, en na de errorhandler: WebDAV zet in zijn eigen scope alle
+  // body-parsers uit. Die scope moet ontstaan nadat de rest van de app zijn
+  // parsers en handlers heeft ingesteld, want await op een register duwt
+  // Fastify door zijn opstartfase heen.
+  await registerWebdav(app, ctx, storage)
 
   return app
 }
