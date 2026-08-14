@@ -147,6 +147,26 @@ export function grootte(bytes: number | null): string {
   return `${index === 0 ? waarde : waarde.toFixed(1)} ${eenheden[index]}`
 }
 
+const OFFICE = new Set([
+  'docx',
+  'doc',
+  'odt',
+  'rtf',
+  'xlsx',
+  'xls',
+  'ods',
+  'csv',
+  'pptx',
+  'ppt',
+  'odp',
+])
+
+/** Kan dit bestand in de browser open? De server beslist of dat ook mag. */
+export function kantoorbestand(naam: string): boolean {
+  const punt = naam.lastIndexOf('.')
+  return punt > 0 && OFFICE.has(naam.slice(punt + 1).toLowerCase())
+}
+
 /** Types die de browser zelf kan tonen; de rest wordt gedownload. */
 export function toonbaar(mime: string | null): boolean {
   if (!mime) return false

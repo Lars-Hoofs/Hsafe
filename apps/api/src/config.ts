@@ -40,6 +40,10 @@ const schema = z
       .transform((v) => v === 'true'),
     CLAMAV_HOST: z.string().optional(),
 
+    // --- Bewerken in de browser via OnlyOffice (optioneel) ---
+    ONLYOFFICE_URL: z.url().optional(),
+    ONLYOFFICE_JWT_SECRET: z.string().optional(),
+
     // --- Inloggen via een identity provider (optioneel) ---
     OIDC_ISSUER: z.url().optional(),
     OIDC_CLIENT_ID: z.string().optional(),

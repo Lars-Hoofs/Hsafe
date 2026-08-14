@@ -5,6 +5,7 @@ import {
   ApiError,
   grootte,
   opgemaakt,
+  kantoorbestand,
   toonbaar,
   type Entry,
   type Folder,
@@ -37,6 +38,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
   const [bezig, setBezig] = useState<string | null>(null)
   const [sleept, setSleept] = useState(false)
   const [dialoog, setDialoog] = useState<Dialoog>(null)
+  const [officeAan, setOfficeAan] = useState(false)
   const bestandKiezer = useRef<HTMLInputElement>(null)
   const mapKiezer = useRef<HTMLInputElement>(null)
 
@@ -54,6 +56,13 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
     if (location.pathname !== `/f/${folderId}`) history.pushState(null, '', `/f/${folderId}`)
     void laden(folderId)
   }, [folderId, laden])
+
+  useEffect(() => {
+    void api
+      .get<{ office: boolean }>('/api/features')
+      .then((antwoord) => setOfficeAan(antwoord.office))
+      .catch(() => setOfficeAan(false))
+  }, [])
 
   useEffect(() => {
     const terug = () => setFolderId(mapUitPad())
@@ -114,6 +123,10 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
   async function openen(entry: Entry) {
     if (entry.kind === 'folder') {
       setFolderId(entry.id)
+      return
+    }
+    if (officeAan && kantoorbestand(entry.name)) {
+      location.href = `/bewerken/${entry.id}`
       return
     }
     if (!toonbaar(entry.mime)) {

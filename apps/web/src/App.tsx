@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError, type User } from './api.js'
 import { Beheer } from './pages/Beheer.js'
+import { Bewerken } from './pages/Bewerken.js'
 import { Browser } from './pages/Browser.js'
 import { Gedeeld } from './pages/Gedeeld.js'
 import { Instellingen } from './pages/Instellingen.js'
@@ -60,6 +61,7 @@ export function App() {
       if (pad.startsWith('/beheer') && stand.user.isAdmin) return <Beheer />
       if (pad.startsWith('/prullenbak')) return <Prullenbak />
       if (pad.startsWith('/links')) return <Links user={stand.user} />
+      if (pad.startsWith('/bewerken/')) return <Bewerken />
       if (pad.startsWith('/instellingen')) return <Instellingen user={stand.user} />
       return <Browser user={stand.user} onLoggedOut={() => setStand({ fase: 'login' })} />
   }

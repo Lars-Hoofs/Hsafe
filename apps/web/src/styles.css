@@ -443,3 +443,7 @@ iframe.voorbeeld {
   padding-top: 1rem;
   border-top: 1px solid var(--line);
 }
+
+.editor {
+  height: calc(100vh - 3rem);
+}

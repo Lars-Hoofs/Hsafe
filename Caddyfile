@@ -20,6 +20,12 @@
 		reverse_proxy api:3000
 	}
 
+	# De Document Server draait op zijn eigen pad achter dezelfde hostnaam,
+	# zodat de browser er zonder losse dns of certificaat bij kan.
+	handle_path /onlyoffice/* {
+		reverse_proxy onlyoffice:80
+	}
+
 	handle {
 		root * /srv/web
 		try_files {path} /index.html

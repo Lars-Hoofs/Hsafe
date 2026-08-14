@@ -19,6 +19,8 @@ x-app-env: &app-env
   MAIL_FROM: ${MAIL_FROM}
   REQUIRE_TOTP: ${REQUIRE_TOTP}
   CLAMAV_HOST: ${CLAMAV_HOST}
+  ONLYOFFICE_URL: ${ONLYOFFICE_URL}
+  ONLYOFFICE_JWT_SECRET: ${ONLYOFFICE_JWT_SECRET}
   OIDC_ISSUER: ${OIDC_ISSUER}
   OIDC_CLIENT_ID: ${OIDC_CLIENT_ID}
   OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
@@ -102,6 +104,23 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
+  onlyoffice:
+    image: onlyoffice/documentserver:latest
+    profiles: ['onlyoffice']
+    restart: unless-stopped
+    environment:
+      JWT_ENABLED: 'true'
+      JWT_SECRET: ${ONLYOFFICE_JWT_SECRET}
+    volumes:
+      - onlyoffice-data:/var/www/onlyoffice/Data
+      - onlyoffice-logs:/var/log/onlyoffice
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1/healthcheck']
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
+
   clamav:
     image: clamav/clamav:1.5
     profiles: ['clamav']
@@ -116,6 +135,8 @@ services:
       start_period: 180s
 
 volumes:
+  onlyoffice-data:
+  onlyoffice-logs:
   db:
   redis:
   files:

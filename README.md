@@ -80,6 +80,7 @@ getest.
 - `docs/decisions.md` - gemaakte keuzes en waarom
 - `docs/backup.md` - backup en restore
 - `docs/webdav.md` - koppelen met Verkenner, Cyberduck of rclone
+- `docs/office.md` - documenten bewerken in de browser
 - `docs/upgrade.md` - upgraden en databasemigraties
 - `PROGRESS.md` - stand van zaken
 
