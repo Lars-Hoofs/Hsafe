@@ -103,6 +103,15 @@ services:
       - caddy-config:/config
     depends_on:
       api: { condition: service_healthy }
+    networks:
+      default:
+        aliases:
+          # De Document Server haalt bestanden op via de publieke hostnamen. Zonder
+          # deze aliassen kan hij die vanuit het compose-netwerk niet vinden; met
+          # deze aliassen gaat het verkeer bovendien rechtstreeks naar Caddy in
+          # plaats van de deur uit en weer terug.
+          - ${APP_HOST}
+          - ${FILES_HOST}
 
   onlyoffice:
     image: onlyoffice/documentserver:latest

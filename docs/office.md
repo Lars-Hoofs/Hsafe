@@ -44,14 +44,45 @@ Vul `ONLYOFFICE_JWT_SECRET` altijd in. Zonder gedeeld geheim is het adres van de
 terugschrijf-route het enige bewijs, en dan kan iedereen die het adres in handen
 krijgt de inhoud van dat bestand vervangen.
 
+## Lokaal testen
+
+Twee dingen die op een echte installatie vanzelf goed gaan, moet je lokaal
+regelen.
+
+De Document Server haalt bestanden op via de publieke hostnamen. In de
+compose-stack krijgt Caddy die namen als netwerkalias, dus dat werkt overal;
+dat zit in `docker-compose.yml`.
+
+Maar lokaal gebruikt Caddy zijn eigen certificaatautoriteit, en die vertrouwt de
+Document Server niet. Haal het certificaat eruit en start met de extra
+configuratie:
+
+```sh
+mkdir -p certs
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt certs/caddy-root.crt
+docker compose -f docker-compose.yml -f docker-compose.localtls.yml \
+  --profile onlyoffice up -d
+```
+
+Op een installatie met een certificaat van Let's Encrypt is dat allemaal niet
+nodig; daar gebruik je gewoon `docker compose --profile onlyoffice up -d`.
+
+Let op dat `curl` binnen een container alles wat op `.localhost` eindigt naar
+127.0.0.1 stuurt zonder naar dns te kijken. Test de verbinding dus met
+`--resolve`, anders meet je iets anders dan je denkt.
+
 ## Wat wel en niet werkt
 
 Bewerken: docx, xlsx, pptx, odt, ods, odp. Alleen lezen: doc, xls, ppt, rtf,
 csv, txt. Alles daarbuiten blijft downloaden.
 
-## Niet geverifieerd
+## Wat wel en niet geverifieerd is
 
-De heen-en-weer met een draaiende Document Server is nooit uitgevoerd. De
-handtekeningen, de tokens en de rechtencontrole zijn getest, het samenspel met
-het echte programma niet. Probeer het uit op een testopstelling voordat je erop
+Geverifieerd tegen een draaiende Document Server: hij start, is bereikbaar door
+Caddy, serveert het editor-script, en kan vanuit zijn eigen container de
+app- en files-origin bereiken over https.
+
+Niet geverifieerd: het opslaan zelf, dus de weg van editor naar
+terugschrijf-adres naar nieuwe versie. De handtekeningen, de tokens en de
+rechtencontrole daaromheen zijn wel getest. Probeer het uit voordat je erop
 gaat leunen.

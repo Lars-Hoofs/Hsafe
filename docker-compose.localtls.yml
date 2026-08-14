@@ -1,0 +1,18 @@
+# Alleen voor lokaal testen.
+#
+# Caddy gebruikt op localhost zijn eigen certificaatautoriteit, en de Document
+# Server vertrouwt die niet. Op een echte installatie speelt dit niet: daar
+# staat een certificaat van Let's Encrypt dat iedereen vertrouwt.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.localtls.yml \
+#     --profile onlyoffice up -d
+#
+# Het certificaat haal je uit de draaiende Caddy met:
+#   docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt certs/caddy-root.crt
+
+services:
+  onlyoffice:
+    volumes:
+      - ./certs/caddy-root.crt:/usr/local/share/ca-certificates/caddy-root.crt:ro
+    environment:
+      NODE_EXTRA_CA_CERTS: /usr/local/share/ca-certificates/caddy-root.crt
