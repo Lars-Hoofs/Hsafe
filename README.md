@@ -26,7 +26,7 @@ $EDITOR .env              # zet APP_HOST, FILES_HOST en ACME_EMAIL
 docker compose up -d
 ```
 
-Caddy regelt TLS automatisch. Ga daarna naar `https://<APP_HOST>/setup` om de
+Caddy regelt TLS automatisch. Zet je bewerken in de browser aan, dan komt daar een derde record bij; zie `docs/office.md`. Ga daarna naar `https://<APP_HOST>/setup` om de
 eerste beheerder aan te maken. Die pagina werkt eenmalig en sluit zichzelf zodra
 er een gebruiker bestaat; er is geen standaardwachtwoord.
 

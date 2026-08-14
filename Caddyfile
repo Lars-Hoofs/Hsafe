@@ -20,12 +20,6 @@
 		reverse_proxy api:3000
 	}
 
-	# De Document Server draait op zijn eigen pad achter dezelfde hostnaam,
-	# zodat de browser er zonder losse dns of certificaat bij kan.
-	handle_path /onlyoffice/* {
-		reverse_proxy onlyoffice:80
-	}
-
 	handle {
 		root * /srv/web
 		try_files {path} /index.html
@@ -50,4 +44,15 @@
 		Referrer-Policy no-referrer
 		-Server
 	}
+}
+
+# Bewerken in de browser, als het onlyoffice-profiel aanstaat.
+#
+# Een eigen hostnaam en niet een pad onder de app: de Document Server gaat er
+# vanuit dat hij op de wortel van zijn host staat en vraagt zijn eigen bestanden
+# op als /web-apps/..., zonder voorvoegsel. Achter een pad krijgt hij daar de
+# SPA van Kluis terug en blijft de editor eeuwig laden.
+{$OFFICE_HOST} {
+	encode zstd gzip
+	reverse_proxy onlyoffice:80
 }

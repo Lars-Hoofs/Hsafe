@@ -7,12 +7,17 @@ OnlyOffice Document Server. Dat is een apart programma dat naast Kluis draait.
 
 ```sh
 openssl rand -base64 32   # vul in bij ONLYOFFICE_JWT_SECRET
-$EDITOR .env              # zet ook ONLYOFFICE_URL=https://<APP_HOST>/onlyoffice
-docker compose --profile onlyoffice up -d
+$EDITOR .env              # zet OFFICE_HOST en ONLYOFFICE_URL=https://<OFFICE_HOST>
+docker compose --profile onlyoffice up -d --build
 ```
 
-De Document Server draait achter dezelfde hostnaam op `/onlyoffice`, zodat er
-geen tweede dns-record of certificaat nodig is.
+De Document Server krijgt een eigen hostnaam, dus je hebt een derde dns-record
+nodig dat naar dezelfde machine wijst. Dat is geen keuze: hij gaat ervan uit dat
+hij op de wortel van zijn host staat en vraagt zijn eigen bestanden op als
+`/web-apps/...`, zonder voorvoegsel. Zet je hem achter een pad, dan krijgt hij
+daar de SPA van Kluis terug en blijft de editor eeuwig laden.
+
+De `--build` is nodig omdat de Caddy-configuratie in het image zit.
 
 Reken op ongeveer 4 GB geheugen extra en een image van een paar gigabyte.
 Vandaar dat het niet standaard meedraait.
@@ -61,8 +66,13 @@ configuratie:
 mkdir -p certs
 docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt certs/caddy-root.crt
 docker compose -f docker-compose.yml -f docker-compose.localtls.yml \
-  --profile onlyoffice up -d
+  --profile onlyoffice up -d --build
 ```
+
+Vertrouw dat certificaat ook in je eigen systeem, of open eenmalig
+`https://<OFFICE_HOST>/healthcheck` en accepteer de waarschuwing. De editor komt
+in een iframe te staan, en in een iframe kun je een certificaatwaarschuwing niet
+wegklikken: je ziet dan alleen een pagina die blijft laden.
 
 Op een installatie met een certificaat van Let's Encrypt is dat allemaal niet
 nodig; daar gebruik je gewoon `docker compose --profile onlyoffice up -d`.

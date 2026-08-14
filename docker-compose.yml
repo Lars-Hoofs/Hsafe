@@ -92,6 +92,7 @@ services:
     environment:
       APP_HOST: ${APP_HOST}
       FILES_HOST: ${FILES_HOST}
+      OFFICE_HOST: ${OFFICE_HOST:-office.localhost}
       # Caddy weigert te starten op een lege email-regel, dus hier een adres
       # dat alleen dient om de directive geldig te houden.
       ACME_EMAIL: ${ACME_EMAIL:-beheer@localhost}
