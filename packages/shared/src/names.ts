@@ -32,6 +32,31 @@ export function normalizeName(raw: string): string {
   return name
 }
 
+/**
+ * Vult een hernoempatroon in voor een selectie.
+ *
+ * `{n}` is het volgnummer, met voorloopnullen tot de breedte van de selectie.
+ * `{naam}` is de oude naam zonder extensie, `{ext}` de extensie met punt. Bevat
+ * het patroon zelf geen punt, dan blijft de oorspronkelijke extensie eraan
+ * zitten: een bestand zijn extensie afnemen is zelden de bedoeling en altijd
+ * vervelend.
+ *
+ * Staat hier en niet in de api, omdat de invoervelden hetzelfde voorbeeld
+ * tonen als wat de server straks doet. Twee kopieen zouden uit elkaar lopen.
+ */
+export function applyPattern(pattern: string, name: string, index: number, width: number): string {
+  const dot = name.lastIndexOf('.')
+  const stem = dot > 0 ? name.slice(0, dot) : name
+  const extension = dot > 0 ? name.slice(dot) : ''
+
+  const filled = pattern
+    .replaceAll('{n}', String(index + 1).padStart(width, '0'))
+    .replaceAll('{naam}', stem)
+    .replaceAll('{ext}', extension)
+
+  return filled.includes('.') || !extension ? filled : `${filled}${extension}`
+}
+
 /** Voegt " (2)", " (3)" enzovoort toe, met behoud van de extensie. */
 export function nextFreeName(name: string, taken: ReadonlySet<string>): string {
   if (!taken.has(name)) return name

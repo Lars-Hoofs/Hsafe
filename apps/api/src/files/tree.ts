@@ -16,6 +16,8 @@ export type Listing = {
   updatedAt: Date
   /** Null bij een doorgangsmap: zichtbaar om doorheen te lopen, verder niets. */
   level: PermissionLevel | null
+  /** De labels die deze gebruiker er zelf op heeft geplakt. */
+  tags: { id: string; name: string; color: string }[]
 }
 
 const RANK = sql`CASE level WHEN 'manager' THEN 3 WHEN 'editor' THEN 2 ELSE 1 END`
@@ -44,6 +46,7 @@ export async function listChildren(
     updated_at: Date
     own_level: PermissionLevel | null
     passthrough: boolean
+    tags: { id: string; name: string; color: string }[] | null
   }>(sql`
     WITH RECURSIVE subject AS (
       SELECT 'user'::text AS kind, ${actor.id}::uuid AS id
@@ -75,7 +78,12 @@ export async function listChildren(
     )
     SELECT n.id, n.kind, n.name, v.size::text AS size, v.mime, n.updated_at,
            own.level AS own_level,
-           (r.id IS NOT NULL) AS passthrough
+           (r.id IS NOT NULL) AS passthrough,
+           (SELECT jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'color', t.color)
+                             ORDER BY t.name)
+              FROM node_tags nt
+              JOIN tags t ON t.id = nt.tag_id
+             WHERE nt.node_id = n.id AND t.owner_id = ${actor.id}) AS tags
       FROM nodes n
       LEFT JOIN file_versions v ON v.id = n.current_version_id
       LEFT JOIN own ON own.node_id = n.id
@@ -95,6 +103,7 @@ export async function listChildren(
       mime: row.mime,
       updatedAt: row.updated_at,
       level: actor.isAdmin ? 'manager' : (row.own_level ?? parentLevel),
+      tags: row.tags ?? [],
     }))
 }
 

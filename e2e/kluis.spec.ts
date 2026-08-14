@@ -113,6 +113,47 @@ test('verwijderen en terugzetten via de prullenbak', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Tijdelijk' })).toBeVisible()
 })
 
+test('een selectie in bulk hernoemen en als zip ophalen', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('E-mailadres').fill(BEHEERDER)
+  await page.getByLabel('Wachtwoord').fill(WACHTWOORD)
+  await page.getByRole('button', { name: 'Aanmelden' }).click()
+
+  page.once('dialog', (dialoog) => void dialoog.accept('Bulk'))
+  await page.getByRole('button', { name: 'Nieuwe map' }).click()
+  await page.getByRole('button', { name: 'Bulk', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Bestanden', exact: true }).click()
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles(
+      ['een', 'twee', 'drie'].map((naam) => ({
+        name: `${naam}.txt`,
+        mimeType: 'text/plain',
+        buffer: Buffer.from(`inhoud van ${naam}`),
+      })),
+    )
+  await expect(page.getByRole('button', { name: 'drie.txt' })).toBeVisible()
+
+  // Het vinkje in de kop kiest alles in deze map.
+  await page.getByLabel('Alles in deze map').click()
+  const balk = page.getByLabel('Acties op de selectie')
+  await expect(balk.getByText('3 items gekozen')).toBeVisible()
+
+  await balk.getByRole('button', { name: 'Hernoemen' }).click()
+  const venster = page.getByRole('dialog')
+  await venster.getByLabel('Patroon').fill('stuk-{n}')
+  await venster.getByRole('button', { name: 'Hernoemen' }).click()
+  await expect(page.getByRole('button', { name: 'stuk-1.txt' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'stuk-3.txt' })).toBeVisible()
+
+  await page.getByLabel('Alles in deze map').click()
+  const download = page.waitForEvent('download')
+  await balk.getByRole('button', { name: 'Downloaden als zip' }).click()
+  expect((await download).suggestedFilename()).toBe('Bulk.zip')
+})
+
 test('beheer toont gebruikers en de audit log', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('E-mailadres').fill(BEHEERDER)

@@ -1108,6 +1108,290 @@ html.bewerken #root > iframe {
   border: 0;
 }
 
+/* ── Selecteren ──────────────────────────────────────────────────────────── */
+
+input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  accent-color: var(--donker);
+}
+
+th.vink,
+td.vink {
+  width: 34px;
+  padding-right: 0;
+}
+
+/* De aanvinkvakjes verschijnen pas als er iets te kiezen valt: bij het zweven
+ * over de tabel, zodra er iets gekozen is, of als er met het toetsenbord in
+ * gewerkt wordt. Anders staat er een kolom vinkjes te schreeuwen in een lijst
+ * waar de meeste mensen alleen op een naam willen klikken. */
+td.vink input {
+  opacity: 0;
+  transition: opacity 90ms;
+}
+
+.paneel:hover td.vink input,
+tr.gekozen td.vink input,
+td.vink input:focus-visible,
+thead th.vink input {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  td.vink input {
+    opacity: 1;
+  }
+}
+
+tbody tr.gekozen td {
+  background: #eef4fe;
+}
+
+tbody tr.gekozen:hover td {
+  background: #e7effd;
+}
+
+.sleepkader {
+  position: fixed;
+  z-index: 40;
+  border: 1px solid var(--blauw);
+  border-radius: 3px;
+  background: rgb(37 99 235 / 9%);
+  pointer-events: none;
+}
+
+.actiebalk {
+  position: sticky;
+  bottom: 16px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--lijn);
+  border-radius: var(--r-kaart);
+  background: var(--kaart);
+  box-shadow: 0 6px 20px rgb(23 25 28 / 10%);
+}
+
+.actiebalk .telling {
+  padding-right: 4px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.knop.rood {
+  border-color: #f0d2d2;
+  color: #8c2f2f;
+}
+
+.knop.rood:hover {
+  background: #fdf6f6;
+}
+
+/* ── Labels ──────────────────────────────────────────────────────────────── */
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--band);
+  color: var(--grijs);
+  font-size: 11.5px;
+  font-weight: 500;
+  vertical-align: middle;
+}
+
+button.label {
+  cursor: pointer;
+  margin: 0;
+  font-size: 12.5px;
+  padding: 4px 10px;
+}
+
+.label.blauw {
+  background: var(--tegel-blauw);
+  color: var(--op-blauw);
+}
+
+.label.groen {
+  background: var(--tegel-groen);
+  color: var(--op-groen);
+}
+
+.label.roze {
+  background: var(--tegel-roze);
+  color: var(--op-roze);
+}
+
+.label.amber {
+  background: var(--tegel-amber);
+  color: var(--op-amber);
+}
+
+.label.aan {
+  border-color: currentColor;
+}
+
+.label .aantal {
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.labelkiezer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.labelnieuw {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--lijn);
+}
+
+.labelnieuw input {
+  flex: 1 1 auto;
+}
+
+.kleuren {
+  display: flex;
+  gap: 4px;
+}
+
+button.kleur {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--lijn);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+button.kleur.grijs {
+  background: var(--band);
+}
+
+button.kleur.blauw {
+  background: var(--tegel-blauw);
+}
+
+button.kleur.groen {
+  background: var(--tegel-groen);
+}
+
+button.kleur.roze {
+  background: var(--tegel-roze);
+}
+
+button.kleur.amber {
+  background: var(--tegel-amber);
+}
+
+button.kleur.aan {
+  border-color: var(--inkt);
+}
+
+/* ── Mapkiezer en hernoempatroon ─────────────────────────────────────────── */
+
+.kiezerlijst {
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--lijn);
+  border-radius: var(--r-klein);
+}
+
+.kiezerlijst li + li {
+  border-top: 1px solid var(--lijn-zacht);
+}
+
+.kiezerlijst button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  background: none;
+  color: var(--inkt);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kiezerlijst button:hover:not(:disabled) {
+  background: var(--werkvlak);
+}
+
+.kiezerlijst button:disabled {
+  color: var(--grijs-licht);
+  cursor: default;
+}
+
+.kiezerlijst svg {
+  flex: none;
+  color: var(--grijs);
+}
+
+.kiezervoet {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.kiezervoet p {
+  flex: 1 1 auto;
+  margin: 0;
+  color: var(--grijs);
+  font-size: 13.5px;
+}
+
+.patroon label {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.patroon label input {
+  margin-top: 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.patroon code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--band);
+  font-size: 12.5px;
+}
+
+.voorvertoning td {
+  padding: 5px 0;
+  border: 0;
+  font-size: 13px;
+}
+
+.voorvertoning td:first-child {
+  padding-right: 18px;
+  width: 45%;
+}
+
 @media (max-width: 900px) {
   .schil {
     grid-template-columns: 1fr;

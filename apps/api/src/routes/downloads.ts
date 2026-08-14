@@ -1,10 +1,11 @@
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { audit } from '../audit.js'
-import { anyone, onNode } from '../authz/policies.js'
-import { fileVersions, nodes } from '../db/schema.js'
+import { anyone, loggedIn, onNode } from '../authz/policies.js'
+import { downloadBundles, fileVersions, nodes } from '../db/schema.js'
+import { collect, zipStream } from '../files/bundle.js'
 import { canShowInline, contentDisposition, serveAs } from '../files/mime.js'
-import { signDownload, verifyDownload } from '../files/signed-url.js'
+import { signBundle, signDownload, verifyBundle, verifyDownload } from '../files/signed-url.js'
 import type { Storage } from '../storage/storage.js'
 import { badRequest, notFound } from '../http/errors.js'
 import { defineRoute, type Route } from '../http/route.js'
@@ -53,6 +54,91 @@ const downloadUrl = defineRoute({
     return { url: `${app.config.FILES_ORIGIN}/d/${token}`, expiresInSeconds: 300 }
   },
 })
+
+/**
+ * Maakt een zip-bundel van een selectie. De rechten worden hier getoetst, een
+ * keer, en het resultaat wordt vastgelegd; de route die de zip uitserveert kent
+ * geen sessies en hoeft er niets meer van te vinden.
+ */
+const zipUrl = defineRoute({
+  method: 'POST',
+  url: '/api/downloads/zip',
+  body: z.object({
+    ids: z.array(z.guid()).min(1).max(500),
+    name: z.string().min(1).max(120).default('kluis'),
+  }),
+  policy: loggedIn,
+  async handler({ input, extra, app, req }) {
+    const bundle = await collect(app.db, extra.user, input.body.ids)
+
+    const [rij] = await app.db
+      .insert(downloadBundles)
+      .values({
+        createdBy: extra.user.id,
+        name: input.body.name,
+        storageKeys: bundle.files.map((f) => f.storageKey),
+        paths: bundle.files.map((f) => f.path),
+        dirPaths: bundle.dirs,
+        totalBytes: bundle.totalBytes,
+        expiresAt: new Date(Date.now() + 300_000),
+      })
+      .returning({ id: downloadBundles.id })
+
+    await audit(app.db, req, {
+      action: 'download.zip.requested',
+      actorId: extra.user.id,
+      detail: { files: bundle.files.length, bytes: bundle.totalBytes },
+    })
+
+    const token = signBundle(rij!.id, app.config.SIGNED_URL_SECRET)
+    return {
+      url: `${app.config.FILES_ORIGIN}/z/${token}`,
+      files: bundle.files.length,
+      totalBytes: bundle.totalBytes,
+      expiresInSeconds: 300,
+    }
+  },
+})
+
+/** Serveert de bundel uit, op de files-origin en alleen daar. */
+export function zipRoute(storage: Storage): Route {
+  return defineRoute({
+    method: 'GET',
+    url: '/z/:token',
+    params: z.object({ token: z.string().min(10).max(500) }),
+    policy: anyone,
+    async handler({ input, app, req, reply }) {
+      if (req.headers.host !== new URL(app.config.FILES_ORIGIN).host) throw notFound()
+
+      const bundleId = verifyBundle(input.params.token, app.config.SIGNED_URL_SECRET)
+      if (!bundleId) throw notFound()
+
+      const [rij] = await app.db
+        .select()
+        .from(downloadBundles)
+        .where(eq(downloadBundles.id, bundleId))
+      if (!rij || rij.expiresAt.getTime() < Date.now()) throw notFound()
+
+      reply
+        .header('content-type', 'application/zip')
+        .header('content-disposition', contentDisposition('attachment', `${rij.name}.zip`))
+        .header('x-content-type-options', 'nosniff')
+        .header('content-security-policy', "default-src 'none'; sandbox")
+        .header('cache-control', 'private, no-store')
+
+      const bundle = {
+        files: rij.paths.map((path, index) => ({
+          path,
+          storageKey: rij.storageKeys[index]!,
+          size: 0,
+        })),
+        dirs: rij.dirPaths,
+        totalBytes: rij.totalBytes,
+      }
+      return reply.send(zipStream(storage, bundle))
+    },
+  })
+}
 
 function parseRange(
   header: string | undefined,
@@ -126,3 +212,4 @@ export function downloadRoute(storage: Storage): Route {
 }
 
 export const downloadUrlRoute = downloadUrl
+export const zipUrlRoute = zipUrl

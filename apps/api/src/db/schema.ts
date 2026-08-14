@@ -206,6 +206,47 @@ export const auditLog = pgTable('audit_log', {
   detail: jsonb().notNull().default({}),
 })
 
+export const tags = pgTable(
+  'tags',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    color: text().notNull().default('grijs'),
+    createdAt: now(),
+  },
+  (t) => [unique('tags_owner_id_name_key').on(t.ownerId, t.name)],
+)
+
+export const nodeTags = pgTable(
+  'node_tags',
+  {
+    nodeId: uuid('node_id')
+      .notNull()
+      .references(() => nodes.id, { onDelete: 'cascade' }),
+    tagId: uuid('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.nodeId, t.tagId] }), index('node_tags_tag_idx').on(t.tagId)],
+)
+
+export const downloadBundles = pgTable('download_bundles', {
+  id: uuid().primaryKey().defaultRandom(),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  name: text().notNull(),
+  storageKeys: uuid('storage_keys').array().notNull(),
+  paths: text().array().notNull(),
+  dirPaths: text('dir_paths').array().notNull(),
+  totalBytes: bigint('total_bytes', { mode: 'number' }).notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: now(),
+})
+
 export const settings = pgTable('settings', {
   key: text().primaryKey(),
   value: jsonb().notNull(),

@@ -19,8 +19,10 @@ import { shareRoutes } from './routes/shares.js'
 import { totpRoutes } from './routes/totp.js'
 import { purgeRoute, trashRoutes } from './routes/trash.js'
 import { versionRoutes } from './routes/versions.js'
-import { downloadRoute, downloadUrlRoute } from './routes/downloads.js'
+import { bulkRoutes } from './routes/bulk.js'
+import { downloadRoute, downloadUrlRoute, zipRoute, zipUrlRoute } from './routes/downloads.js'
 import { nodeRoutes } from './routes/nodes.js'
+import { tagRoutes } from './routes/tags.js'
 import { featuresRoute, officeCallbackRoute, officeRoutes } from './routes/office.js'
 import { oidcRoutes } from './routes/oidc.js'
 import { LocalStorage, type Storage } from './storage/storage.js'
@@ -87,6 +89,8 @@ export async function buildApp(
     officeCallbackRoute(storage),
     ...adminRoutes,
     ...nodeRoutes,
+    ...bulkRoutes,
+    ...tagRoutes,
     ...permissionRoutes,
     ...versionRoutes,
     ...shareRoutes,
@@ -96,6 +100,8 @@ export async function buildApp(
     purgeRoute(storage),
     downloadUrlRoute,
     downloadRoute(storage),
+    zipUrlRoute,
+    zipRoute(storage),
   ])
 
   // tus praat zijn eigen protocol en leest de body zelf; Fastify moet er

@@ -50,6 +50,8 @@ export type User = {
   totpEnabled: boolean
 }
 
+export type Tag = { id: string; name: string; color: string; count: number }
+
 export type Entry = {
   id: string
   kind: 'folder' | 'file'
@@ -58,6 +60,21 @@ export type Entry = {
   mime: string | null
   updatedAt: string
   level: PermissionLevel | null
+  tags: { id: string; name: string; color: string }[]
+}
+
+/** Wat een bulkactie per knoop terugmeldt. */
+export type BulkUitkomst = { id: string; name: string; ok: boolean; error?: string }
+
+/** Vat de uitkomsten samen in een zin die de gebruiker iets zegt. */
+export function bulkSamenvatting(uitkomsten: BulkUitkomst[], werkwoord: string): string {
+  const mislukt = uitkomsten.filter((u) => !u.ok)
+  const gelukt = uitkomsten.length - mislukt.length
+  if (!mislukt.length) return `${gelukt} ${gelukt === 1 ? 'item' : 'items'} ${werkwoord}.`
+  return `${gelukt} ${werkwoord}, ${mislukt.length} niet: ${mislukt
+    .slice(0, 3)
+    .map((u) => `${u.name} (${u.error ?? 'mislukt'})`)
+    .join(', ')}${mislukt.length > 3 ? ', en meer' : ''}.`
 }
 
 export type Folder = {

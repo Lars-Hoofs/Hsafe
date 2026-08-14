@@ -1,0 +1,136 @@
+# De honderd
+
+Alle honderd punten uit de brainstorm van 14 augustus 2026, in de volgorde
+waarin ze gebouwd worden. De volgorde volgt afhankelijkheden: eerst wat een
+tabel of endpoint nodig heeft dat de rest ook gebruikt, dan de rest.
+
+Per batch geldt dezelfde lus als in PROGRESS.md: bouwen, `pnpm verify` draaien,
+de output lezen, afvinken, committen. Een punt is pas af als het tegen de
+draaiende stack werkt, niet alleen tegen een test met verzonnen data.
+
+## Batch 1 - Selecteren en bulk
+
+- [x] 1. Aanvinkvakje per regel, plus een in de tabelkop voor alles in de map
+- [x] 2. Shift-klik voor een reeks, Cmd-klik voor los toevoegen
+- [x] 3. Selectiekader trekken met de muis over de lijst
+- [x] 4. Cmd+A selecteert alles in de huidige map
+- [x] 5. Actiebalk onderin zodra je iets aanvinkt, met het aantal erbij
+- [x] 6. Meerdere bestanden tegelijk verwijderen
+- [x] 7. Meerdere tegelijk verplaatsen via een mapkiezer
+- [x] 8. Meerdere tegelijk kopieren
+- [x] 9. Selectie downloaden als zip
+- [x] 10. Selectie hernoemen met een patroon
+- [x] 11. Selectie in een keer taggen
+- [x] 12. Escape wist de selectie, selectie overleeft een stap terug
+
+## Batch 2 - Hoe mappen eruitzien
+
+- [ ] 13. Rasterweergave met grote thumbnails
+- [ ] 14. Compacte lijst, meer regels op het scherm
+- [ ] 15. Galerijweergave voor mappen die vooral foto's bevatten
+- [ ] 16. Automatisch de galerij kiezen bij overwegend afbeeldingen
+- [ ] 17. Kolomweergave, mappen naast elkaar, pad blijft zichtbaar
+- [ ] 18. Uitklapbare boom in de zijbalk
+- [ ] 19. Weergavekeuze onthouden per map
+- [ ] 20. Sorteren op naam, grootte, datum, type of eigenaar
+- [ ] 21. Sorteervolgorde onthouden per map
+- [ ] 22. Mappen bovenaan of meesorteren, als voorkeur
+- [ ] 23. Kolommen kiezen, verslepen en breder maken
+- [ ] 24. Regelhoogte ruim of krap
+- [ ] 25. Werkelijke omvang van een map berekenen en tonen
+- [ ] 26. Kleurmarkering op een map
+- [ ] 27. Eigen icoon of emoji voor een map
+- [ ] 28. Detailpaneel rechts met preview, rechten en geschiedenis
+
+## Batch 3 - Navigeren en terugvinden
+
+- [ ] 29. Recent geopend
+- [ ] 30. Recent gewijzigd door anderen
+- [ ] 31. Favorieten vastpinnen in de zijbalk
+- [ ] 32. Snelkoppeling naar een map elders, zonder te kopieren
+- [ ] 33. Kruimelpad waarin elk stuk uitklapt naar de mappen ernaast
+- [ ] 34. Terug en vooruit die de mapgeschiedenis volgen
+- [ ] 35. Commandopalet op Cmd+K
+- [ ] 36. Zoeken beperken tot de huidige map
+- [ ] 37. Zoekfilters op type, grootte, datum, eigenaar, gedeeld
+- [ ] 38. Opgeslagen zoekopdracht als slimme map
+- [ ] 39. Gevonden zin oplichten in de preview
+- [ ] 40. Tags aan bestanden hangen en erop filteren
+- [ ] 41. Toetsenbordnavigatie in de lijst
+- [ ] 42. Vanuit een zoekresultaat naar de map springen, regel opgelicht
+
+## Batch 4 - Binnenhalen
+
+- [ ] 43. Een hele map uploaden met de structuur erin
+- [ ] 44. Slepen op een maprij in de lijst
+- [ ] 45. Uploadwachtrij met voortgang, pauzeren en hervatten
+- [ ] 46. Hervatten nadat de browser dicht is geweest
+- [ ] 47. Naamconflict: vervangen, als nieuwe versie, of hernoemen
+- [ ] 48. Plakken vanuit het klembord
+- [ ] 49. Uploaden vanaf een URL die de server ophaalt
+- [ ] 50. Een geuploade zip serverkant uitpakken
+- [ ] 51. Vooraf waarschuwen bij geweigerde bestandstypen
+- [ ] 52. Zichtbare nabewerking: thumbnail, index, virusscan
+
+## Batch 5 - Delen
+
+- [ ] 53. Aanleverlink waarop alleen geupload kan worden
+- [ ] 54. Deellink met een eigen leesbaar stuk in de URL
+- [ ] 55. QR-code bij een deellink
+- [ ] 56. Deelpagina met eigen logo en kleuren
+- [ ] 57. Downloadlog per link
+- [ ] 58. Vervaldatum verlengen zonder nieuwe link
+- [ ] 59. De link vanuit Kluis mailen
+- [ ] 60. Link naar een lijst e-mailadressen, elk met een eigen code
+- [ ] 61. Melding als iemand je gedeelde map gebruikt
+- [ ] 62. Delen met een groep vanuit de bestandslijst
+- [ ] 63. Maximum op unieke bezoekers
+- [ ] 64. Link pauzeren in plaats van intrekken
+- [ ] 65. Watermerk met de naam van de kijker op een PDF-preview
+
+## Batch 6 - Samenwerken en bewerken
+
+- [ ] 66. Opmerkingen bij een bestand, met @-vermelding
+- [ ] 67. Melding bij een vermelding
+- [ ] 68. Zien wie er nu in dezelfde map kijkt
+- [ ] 69. Een bestand vergrendelen tijdens het werken
+- [ ] 70. Activiteitenstroom per map
+- [ ] 71. Omschrijving of notitie bij een bestand
+- [ ] 72. Akkoord vragen op een document
+- [ ] 73. Markdown bewerken in de browser
+- [ ] 74. Tekst en code bewerken met kleuren en regelnummers
+
+## Batch 7 - Versies, prullenbak, herstel
+
+- [ ] 75. Twee versies naast elkaar bekijken
+- [ ] 76. Een versie een naam geven
+- [ ] 77. Een versie vastzetten tegen opschonen
+- [ ] 78. Terugzetten maakt de originele map opnieuw aan
+- [ ] 79. Prullenbak automatisch legen na X dagen
+- [ ] 80. Een map terugzetten naar een datum
+- [ ] 81. Beheerder herstelt uit de prullenbak van iedereen
+
+## Batch 8 - Beheer en draaien
+
+- [ ] 82. Statuspagina: database, Redis, worker, schijf, virusscanner
+- [ ] 83. Wachtrijlengte en achterstand van de worker
+- [ ] 84. Leeftijd van de laatste geslaagde backup
+- [ ] 85. Backup als geplande taak in de compose
+- [ ] 86. Opslag per gebruiker en per map, met verloop
+- [ ] 87. Grootste en dubbele bestanden opsporen
+- [ ] 88. Gebruiker uitschakelen zonder verwijderen
+- [ ] 89. Eigendom overdragen
+- [ ] 90. Uitnodiging opnieuw versturen, verlopen uitnodigingen zien
+- [ ] 91. Instellingen in de UI in plaats van alleen env
+
+## Batch 9 - Beveiliging
+
+- [ ] 92. Actieve sessies zien en intrekken
+- [ ] 93. Mail bij nieuw apparaat, wachtwoordwijziging, 2FA uit
+- [ ] 94. Passkeys naast TOTP
+- [ ] 95. Inloggen beperken tot IP-reeksen per account
+- [ ] 96. Zware beheerdersacties achter een tweede wachtwoordbevestiging
+- [ ] 97. Audit log exporteren en naar syslog doorzetten
+- [ ] 98. Bewaartermijn op een map
+- [ ] 99. Sleutelrotatie met een commando
+- [ ] 100. Signalering van te ruime deellinks

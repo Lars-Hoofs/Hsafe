@@ -1,19 +1,26 @@
+import { applyPattern } from '@kluis/shared'
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
 import * as tus from 'tus-js-client'
 import {
   api,
   ApiError,
+  bulkSamenvatting,
   grootte,
   kantoorbestand,
   opgemaakt,
   toonbaar,
+  type BulkUitkomst,
   type Entry,
   type Folder,
   type SearchResult,
   type User,
 } from '../api.js'
 import { Dialog } from '../components/Dialog.js'
+import { Labels } from '../components/Labels.js'
+import { Mapkiezer } from '../components/Mapkiezer.js'
 import { Schil } from '../components/Schil.js'
+import { useSelectie } from '../components/selectie.js'
+import { Sleepkader } from '../components/Sleepkader.js'
 import {
   DuoBestand,
   DuoDelen,
@@ -39,6 +46,10 @@ type Dialoog =
   | { soort: 'rechten'; entry: Entry }
   | { soort: 'versies'; entry: Entry }
   | { soort: 'voorbeeld'; entry: Entry; url: string }
+  | { soort: 'verplaats' }
+  | { soort: 'kopieer' }
+  | { soort: 'patroon' }
+  | { soort: 'labels' }
   | null
 
 /** /f/<id> in de adresbalk, en alles anders betekent de hoofdmap. */
@@ -59,8 +70,10 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
   const [dialoog, setDialoog] = useState<Dialoog>(null)
   const [officeAan, setOfficeAan] = useState(false)
   const [bandWeg, setBandWeg] = useState(() => localStorage.getItem(BAND_WEG) === 'ja')
+  const [melding, setMelding] = useState<string | null>(null)
   const bestandKiezer = useRef<HTMLInputElement>(null)
   const mapKiezer = useRef<HTMLInputElement>(null)
+  const tabelRef = useRef<HTMLTableSectionElement>(null)
 
   const laden = useCallback(async (id: string) => {
     try {
@@ -262,8 +275,67 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
         mime: t.mime,
         updatedAt: new Date().toISOString(),
         level: null,
+        tags: [],
       }))
     : kinderen
+
+  const { gekozen, klik, wis, kop, zet } = useSelectie(
+    folderId,
+    rijen.map((rij) => rij.id),
+  )
+
+  const kaders = useCallback(
+    () =>
+      [...(tabelRef.current?.querySelectorAll<HTMLElement>('tr[data-id]') ?? [])].map((rij) => ({
+        id: rij.dataset.id!,
+        kader: rij.getBoundingClientRect(),
+      })),
+    [],
+  )
+
+  const sleepSelectie = useCallback(
+    (ids: string[], erbij: boolean) => zet(new Set(erbij ? [...gekozen, ...ids] : ids)),
+    [gekozen, zet],
+  )
+
+  /** Voert een bulkactie uit en vertelt per knoop wat er wel en niet lukte. */
+  async function bulk(pad: string, extraVelden: object, werkwoord: string) {
+    setFout(null)
+    try {
+      const { results } = await api.post<{ results: BulkUitkomst[] }>(pad, {
+        ids: [...gekozen],
+        ...extraVelden,
+      })
+      setMelding(bulkSamenvatting(results, werkwoord))
+      wis()
+      setDialoog(null)
+      await laden(folderId)
+    } catch (probleem) {
+      setFout(probleem instanceof ApiError ? probleem.message : 'Actie mislukt')
+    }
+  }
+
+  async function zipSelectie() {
+    setFout(null)
+    try {
+      const { url } = await api.post<{ url: string }>('/api/downloads/zip', {
+        ids: [...gekozen],
+        name: huidigeNaam === 'Alle bestanden' ? 'kluis' : huidigeNaam,
+      })
+      location.href = url
+    } catch (probleem) {
+      setFout(probleem instanceof ApiError ? probleem.message : 'Zip maken mislukt')
+    }
+  }
+
+  function verwijderSelectie() {
+    if (confirm(`${gekozen.size} items naar de prullenbak?`)) {
+      void bulk('/api/bulk/trash', {}, 'naar de prullenbak')
+    }
+  }
+
+  const gekozenRijen = rijen.filter((rij) => gekozen.has(rij.id))
+  const gezetteLabels = new Set(gekozenRijen.flatMap((rij) => rij.tags.map((tag) => tag.id)))
 
   return (
     <Schil
@@ -274,6 +346,14 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
       onZoek={setZoekterm}
     >
       {fout && <p className="fout">{fout}</p>}
+      {melding && (
+        <p className="melding">
+          {melding}
+          <button className="tekstknop" onClick={() => setMelding(null)}>
+            Sluiten
+          </button>
+        </p>
+      )}
 
       {treffers ? (
         <div className="paginakop">
@@ -398,6 +478,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
                     mime: null,
                     updatedAt: new Date().toISOString(),
                     level: folder.node.level,
+                    tags: [],
                   },
                 })
               }
@@ -487,6 +568,17 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
         <table>
           <thead>
             <tr>
+              <th className="vink">
+                <input
+                  type="checkbox"
+                  aria-label="Alles in deze map"
+                  checked={rijen.length > 0 && gekozen.size === rijen.length}
+                  ref={(el) => {
+                    if (el) el.indeterminate = gekozen.size > 0 && gekozen.size < rijen.length
+                  }}
+                  onChange={(e) => kop(e.target.checked)}
+                />
+              </th>
               <th>Naam</th>
               <th>Toegang</th>
               <th>Grootte</th>
@@ -494,14 +586,32 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
               <th />
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={tabelRef}>
             {rijen.map((entry, index) => (
-              <tr key={entry.id}>
+              <tr
+                key={entry.id}
+                data-id={entry.id}
+                className={gekozen.has(entry.id) ? 'gekozen' : undefined}
+              >
+                <td className="vink">
+                  <input
+                    type="checkbox"
+                    aria-label={entry.name}
+                    checked={gekozen.has(entry.id)}
+                    onClick={(e) => klik(e, entry.id)}
+                    onChange={() => undefined}
+                  />
+                </td>
                 <td className="naam">
                   <button onClick={() => void openen(entry)}>
                     {entry.kind === 'folder' ? <IcoonMap size={17} /> : <IcoonBestand size={17} />}
                     {entry.name}
                   </button>
+                  {entry.tags.map((tag) => (
+                    <span key={tag.id} className={`label ${tag.color}`}>
+                      {tag.name}
+                    </span>
+                  ))}
                 </td>
                 <td>
                   {entry.level ? (
@@ -562,6 +672,8 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
           <p className="leeg">{treffers ? 'Niets gevonden.' : 'Deze map is leeg.'}</p>
         )}
 
+        <Sleepkader vlak={tabelRef} rijen={kaders} onSelectie={sleepSelectie} />
+
         {!treffers && mag('editor') && (
           <div className="paneelvoet">
             <div>
@@ -587,6 +699,78 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
           Afmelden
         </button>
       </p>
+
+      {gekozen.size > 0 && (
+        <div className="actiebalk" role="toolbar" aria-label="Acties op de selectie">
+          <span className="telling">
+            {gekozen.size} {gekozen.size === 1 ? 'item' : 'items'} gekozen
+          </span>
+          <button className="knop" onClick={() => void zipSelectie()}>
+            Downloaden als zip
+          </button>
+          {!treffers && mag('editor') && (
+            <>
+              <button className="knop" onClick={() => setDialoog({ soort: 'verplaats' })}>
+                Verplaatsen
+              </button>
+              <button className="knop" onClick={() => setDialoog({ soort: 'kopieer' })}>
+                Kopieren
+              </button>
+              <button className="knop" onClick={() => setDialoog({ soort: 'patroon' })}>
+                Hernoemen
+              </button>
+              <button className="knop rood" onClick={verwijderSelectie}>
+                Verwijderen
+              </button>
+            </>
+          )}
+          <button className="knop" onClick={() => setDialoog({ soort: 'labels' })}>
+            Labelen
+          </button>
+          <span className="rek" />
+          <button className="tekstknop" onClick={wis}>
+            Wissen (Esc)
+          </button>
+        </div>
+      )}
+
+      {dialoog?.soort === 'verplaats' && (
+        <Dialog title={`${gekozen.size} items verplaatsen`} onClose={() => setDialoog(null)}>
+          <Mapkiezer
+            begin={folderId}
+            verboden={gekozen}
+            actie="Verplaatsen"
+            onKies={(targetId) => void bulk('/api/bulk/move', { targetId }, 'verplaatst')}
+          />
+        </Dialog>
+      )}
+      {dialoog?.soort === 'kopieer' && (
+        <Dialog title={`${gekozen.size} items kopieren`} onClose={() => setDialoog(null)}>
+          <Mapkiezer
+            begin={folderId}
+            verboden={gekozen}
+            actie="Kopieren"
+            onKies={(targetId) => void bulk('/api/bulk/copy', { targetId }, 'gekopieerd')}
+          />
+        </Dialog>
+      )}
+      {dialoog?.soort === 'patroon' && (
+        <Dialog title={`${gekozen.size} items hernoemen`} onClose={() => setDialoog(null)}>
+          <Patroon
+            namen={gekozenRijen.map((rij) => rij.name)}
+            onHernoem={(pattern) => void bulk('/api/bulk/rename', { pattern }, 'hernoemd')}
+          />
+        </Dialog>
+      )}
+      {dialoog?.soort === 'labels' && (
+        <Dialog title="Labelen" onClose={() => setDialoog(null)}>
+          <Labels
+            ids={[...gekozen]}
+            alGezet={gezetteLabels}
+            onKlaar={() => void laden(folderId)}
+          />
+        </Dialog>
+      )}
 
       {dialoog?.soort === 'delen' && (
         <Dialog title={`Delen: ${dialoog.entry.name}`} onClose={() => setDialoog(null)}>
@@ -615,6 +799,44 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
         </Dialog>
       )}
     </Schil>
+  )
+}
+
+/**
+ * Hernoemen volgens een patroon, met de nieuwe namen ernaast. Zonder die
+ * voorvertoning is dit een knop waarvan niemand durft te raden wat hij doet.
+ */
+function Patroon({ namen, onHernoem }: { namen: string[]; onHernoem: (patroon: string) => void }) {
+  const [patroon, setPatroon] = useState('{naam}')
+  const breedte = String(namen.length).length
+
+  return (
+    <div className="patroon">
+      <label>
+        Patroon
+        <input value={patroon} maxLength={200} onChange={(e) => setPatroon(e.target.value)} />
+      </label>
+      <p className="uitleg">
+        <code>{'{n}'}</code> volgnummer, <code>{'{naam}'}</code> de oude naam zonder extensie,{' '}
+        <code>{'{ext}'}</code> de extensie. Laat je de extensie weg, dan blijft de oude staan.
+      </p>
+
+      <table className="voorvertoning">
+        <tbody>
+          {namen.slice(0, 8).map((naam, index) => (
+            <tr key={naam}>
+              <td className="grijs">{naam}</td>
+              <td>{applyPattern(patroon, naam, index, breedte)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {namen.length > 8 && <p className="voetnoot">En nog {namen.length - 8}.</p>}
+
+      <button className="knop donker" onClick={() => onHernoem(patroon)}>
+        Hernoemen
+      </button>
+    </div>
   )
 }
 
