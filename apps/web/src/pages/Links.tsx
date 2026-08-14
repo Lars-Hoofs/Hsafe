@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError, opgemaakt, type Share, type User } from '../api.js'
+import { Schil } from '../components/Schil.js'
+import { IcoonDelen } from '../components/Icons.js'
 
 /**
  * Alles wat er op dit moment gedeeld is. Zonder deze pagina kun je een link die
@@ -9,7 +11,7 @@ import { api, ApiError, opgemaakt, type Share, type User } from '../api.js'
 export function Links({ user }: { user: User }) {
   const [shares, setShares] = useState<Share[]>([])
   const [alles, setAlles] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [fout, setFout] = useState<string | null>(null)
 
   const laden = useCallback(
     () =>
@@ -18,7 +20,7 @@ export function Links({ user }: { user: User }) {
         .then((antwoord) => setShares(antwoord.shares))
         .catch((probleem) => {
           setShares([])
-          setError(probleem instanceof ApiError ? probleem.message : 'Laden mislukt')
+          setFout(probleem instanceof ApiError ? probleem.message : 'Laden mislukt')
         }),
     [alles],
   )
@@ -28,67 +30,78 @@ export function Links({ user }: { user: User }) {
   }, [laden])
 
   async function trekIn(id: string) {
-    setError(null)
+    setFout(null)
     try {
       await api.del(`/api/shares/${id}`)
       await laden()
     } catch (probleem) {
-      setError(probleem instanceof ApiError ? probleem.message : 'Intrekken mislukt')
+      setFout(probleem instanceof ApiError ? probleem.message : 'Intrekken mislukt')
     }
   }
 
+  const beperkingen = (share: Share) =>
+    [
+      share.hasPassword ? 'wachtwoord' : null,
+      share.expiresAt ? `tot ${opgemaakt.format(new Date(share.expiresAt))}` : null,
+      share.level === 'editor' ? 'uploaden mag' : null,
+    ]
+      .filter(Boolean)
+      .join(', ') || 'geen'
+
   return (
-    <>
-      <header className="top">
-        <a className="brand" href="/">
-          Kluis
-        </a>
-        <span className="spacer" />
-        <a href="/">Terug naar de bestanden</a>
-      </header>
+    <Schil user={user} actief="links">
+      {fout && <p className="fout">{fout}</p>}
 
-      <main>
-        <h1>Gedeelde links</h1>
+      <div className="paginakop">
+        <div>
+          <h1>Gedeelde links</h1>
+          <p>Elke link is in te trekken; daarna doet hij het meteen niet meer.</p>
+        </div>
         {user.isAdmin && (
-          <label className="aanvinken">
-            <input type="checkbox" checked={alles} onChange={(e) => setAlles(e.target.checked)} />
-            Ook de links van anderen tonen
-          </label>
+          <div className="acties">
+            <label className="aanvinken">
+              <input type="checkbox" checked={alles} onChange={(e) => setAlles(e.target.checked)} />
+              Ook die van anderen
+            </label>
+          </div>
         )}
-        {error && <p className="notice">{error}</p>}
+      </div>
 
+      <section className="paneel">
+        <header>
+          <h2>Actieve links</h2>
+        </header>
         <table>
           <thead>
             <tr>
               <th>Wat</th>
               <th>Door</th>
-              <th>Gemaakt</th>
+              <th>Downloads</th>
               <th>Beperkingen</th>
+              <th>Gemaakt</th>
               <th />
             </tr>
           </thead>
           <tbody>
             {shares.map((share) => (
               <tr key={share.id}>
-                <td className="name">
-                  <a href={`/f/${share.nodeId}`}>{share.name}</a>
+                <td className="naam">
+                  <a href={`/f/${share.nodeId}`}>
+                    <IcoonDelen size={17} />
+                    {share.name}
+                  </a>
                 </td>
-                <td>{share.creator ?? 'onbekend'}</td>
-                <td className="when">{opgemaakt.format(new Date(share.createdAt))}</td>
-                <td className="size">
-                  {[
-                    share.hasPassword ? 'wachtwoord' : null,
-                    share.expiresAt ? `tot ${opgemaakt.format(new Date(share.expiresAt))}` : null,
-                    share.maxDownloads
-                      ? `${share.downloads} van ${share.maxDownloads} downloads`
-                      : `${share.downloads} downloads`,
-                    share.level === 'editor' ? 'uploaden toegestaan' : null,
-                  ]
-                    .filter(Boolean)
-                    .join(', ')}
+                <td className="grijs">{share.creator ?? 'onbekend'}</td>
+                <td>
+                  <span className="chip">
+                    {share.downloads}
+                    {share.maxDownloads ? ` van ${share.maxDownloads}` : ''}
+                  </span>
                 </td>
-                <td className="tools">
-                  <button className="link" onClick={() => void trekIn(share.id)}>
+                <td className="grijs">{beperkingen(share)}</td>
+                <td className="grijs">{opgemaakt.format(new Date(share.createdAt))}</td>
+                <td className="gereedschap">
+                  <button className="tekstknop" onClick={() => void trekIn(share.id)}>
                     Intrekken
                   </button>
                 </td>
@@ -97,11 +110,11 @@ export function Links({ user }: { user: User }) {
           </tbody>
         </table>
         {shares.length === 0 && (
-          <p className="empty">
+          <p className="leeg">
             {alles ? 'Er staat niets open.' : 'Je hebt op dit moment niets gedeeld.'}
           </p>
         )}
-      </main>
-    </>
+      </section>
+    </Schil>
   )
 }

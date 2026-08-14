@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { IcoonSluiten } from './Icons.js'
 
 /**
  * Een dialoogvenster op basis van het element dat de browser er al voor heeft.
@@ -21,13 +22,13 @@ export function Dialog({
 
   return (
     <dialog ref={ref} onClose={onClose} onCancel={onClose}>
-      <div className="dialog-kop">
+      <div className="dialoogkop">
         <h2>{title}</h2>
-        <button className="link" onClick={onClose} aria-label="Sluiten">
-          sluiten
+        <button className="rond" onClick={onClose} aria-label="Sluiten">
+          <IcoonSluiten size={15} />
         </button>
       </div>
-      <div className="dialog-inhoud">{children}</div>
+      <div className="dialooginhoud">{children}</div>
     </dialog>
   )
 }

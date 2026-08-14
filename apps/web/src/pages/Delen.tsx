@@ -46,7 +46,7 @@ export function Delen({ entry }: { entry: Entry }) {
 
   return (
     <>
-      {error && <p className="notice">{error}</p>}
+      {error && <p className="fout">{error}</p>}
 
       {nieuweLink && (
         <p className="melding">
@@ -56,7 +56,7 @@ export function Delen({ entry }: { entry: Entry }) {
       )}
 
       <div className="veldrij">
-        <label>
+        <label className="veld">
           <span>Wachtwoord, optioneel</span>
           <input
             type="text"
@@ -65,11 +65,11 @@ export function Delen({ entry }: { entry: Entry }) {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        <label>
+        <label className="veld">
           <span>Vervalt op</span>
           <input type="datetime-local" value={verval} onChange={(e) => setVerval(e.target.value)} />
         </label>
-        <label>
+        <label className="veld">
           <span>Maximaal aantal downloads</span>
           <input type="number" min={1} value={limiet} onChange={(e) => setLimiet(e.target.value)} />
         </label>
@@ -87,7 +87,7 @@ export function Delen({ entry }: { entry: Entry }) {
       )}
 
       <p>
-        <button className="primary" onClick={() => void maak()}>
+        <button className="knop donker" onClick={() => void maak()}>
           Link maken
         </button>
       </p>
@@ -104,9 +104,9 @@ export function Delen({ entry }: { entry: Entry }) {
         <tbody>
           {shares.map((share) => (
             <tr key={share.id}>
-              <td className="when">{opgemaakt.format(new Date(share.createdAt))}</td>
+              <td className="grijs">{opgemaakt.format(new Date(share.createdAt))}</td>
               <td>{share.creator ?? 'onbekend'}</td>
-              <td className="size">
+              <td className="grijs">
                 {[
                   share.hasPassword ? 'wachtwoord' : null,
                   share.expiresAt ? `tot ${opgemaakt.format(new Date(share.expiresAt))}` : null,
@@ -119,7 +119,7 @@ export function Delen({ entry }: { entry: Entry }) {
                   .join(', ')}
               </td>
               <td className="tools">
-                <button className="link" onClick={() => void trekIn(share.id)}>
+                <button className="tekstknop" onClick={() => void trekIn(share.id)}>
                   Intrekken
                 </button>
               </td>
@@ -127,7 +127,7 @@ export function Delen({ entry }: { entry: Entry }) {
           ))}
         </tbody>
       </table>
-      {shares.length === 0 && <p className="empty">Nog geen links.</p>}
+      {shares.length === 0 && <p className="leeg">Nog geen links.</p>}
     </>
   )
 }

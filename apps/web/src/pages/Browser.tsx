@@ -4,8 +4,8 @@ import {
   api,
   ApiError,
   grootte,
-  opgemaakt,
   kantoorbestand,
+  opgemaakt,
   toonbaar,
   type Entry,
   type Folder,
@@ -13,6 +13,18 @@ import {
   type User,
 } from '../api.js'
 import { Dialog } from '../components/Dialog.js'
+import { Schil } from '../components/Schil.js'
+import {
+  IcoonBestand,
+  IcoonDelen,
+  IcoonInfo,
+  IcoonKluis,
+  IcoonMap,
+  IcoonNieuweMap,
+  IcoonPijlRechts,
+  IcoonSleutel,
+  IcoonUpload,
+} from '../components/Icons.js'
 import { Delen } from './Delen.js'
 import { Rechten } from './Rechten.js'
 import { Versies } from './Versies.js'
@@ -29,33 +41,31 @@ function mapUitPad(): string {
   return /^\/f\/(.+)$/.exec(location.pathname)?.[1] ?? 'root'
 }
 
+const BAND_WEG = 'kluis.band-weg'
+
 export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => void }) {
   const [folderId, setFolderId] = useState(mapUitPad)
   const [folder, setFolder] = useState<Folder | null>(null)
   const [zoekterm, setZoekterm] = useState('')
   const [treffers, setTreffers] = useState<SearchResult[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [fout, setFout] = useState<string | null>(null)
   const [bezig, setBezig] = useState<string | null>(null)
   const [sleept, setSleept] = useState(false)
   const [dialoog, setDialoog] = useState<Dialoog>(null)
   const [officeAan, setOfficeAan] = useState(false)
+  const [bandWeg, setBandWeg] = useState(() => localStorage.getItem(BAND_WEG) === 'ja')
   const bestandKiezer = useRef<HTMLInputElement>(null)
   const mapKiezer = useRef<HTMLInputElement>(null)
 
   const laden = useCallback(async (id: string) => {
     try {
       setFolder(await api.get<Folder>(`/api/nodes/${id}`))
-      setError(null)
+      setFout(null)
     } catch (probleem) {
       setFolder(null)
-      setError(probleem instanceof ApiError ? probleem.message : 'Laden mislukt')
+      setFout(probleem instanceof ApiError ? probleem.message : 'Laden mislukt')
     }
   }, [])
-
-  useEffect(() => {
-    if (location.pathname !== `/f/${folderId}`) history.pushState(null, '', `/f/${folderId}`)
-    void laden(folderId)
-  }, [folderId, laden])
 
   useEffect(() => {
     void api
@@ -63,6 +73,11 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
       .then((antwoord) => setOfficeAan(antwoord.office))
       .catch(() => setOfficeAan(false))
   }, [])
+
+  useEffect(() => {
+    if (location.pathname !== `/f/${folderId}`) history.pushState(null, '', `/f/${folderId}`)
+    void laden(folderId)
+  }, [folderId, laden])
 
   useEffect(() => {
     const terug = () => setFolderId(mapUitPad())
@@ -91,9 +106,9 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
     try {
       await actie()
       await laden(folderId)
-      setError(null)
+      setFout(null)
     } catch (probleem) {
-      setError(probleem instanceof ApiError ? probleem.message : 'Actie mislukt')
+      setFout(probleem instanceof ApiError ? probleem.message : 'Actie mislukt')
     }
   }
 
@@ -122,6 +137,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
 
   async function openen(entry: Entry) {
     if (entry.kind === 'folder') {
+      setZoekterm('')
       setFolderId(entry.id)
       return
     }
@@ -190,7 +206,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
         try {
           doelId = await zorgVoorMap(map)
         } catch (probleem) {
-          setError(probleem instanceof Error ? probleem.message : 'Map aanmaken mislukt')
+          setFout(probleem instanceof Error ? probleem.message : 'Map aanmaken mislukt')
           setBezig(null)
           return
         }
@@ -204,7 +220,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
             filetype: bestand.type || 'application/octet-stream',
           },
           onError: (probleem) => {
-            setError(`Uploaden van ${bestand.name} mislukt: ${probleem.message}`)
+            setFout(`Uploaden van ${bestand.name} mislukt: ${probleem.message}`)
             setBezig(null)
           },
           onSuccess: () => {
@@ -226,46 +242,230 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
     if (mag('editor')) uploaden(event.dataTransfer.files)
   }
 
-  const rijen: Entry[] =
-    treffers?.map((treffer) => ({
-      id: treffer.id,
-      kind: treffer.kind,
-      name: treffer.name,
-      size: treffer.size,
-      mime: treffer.mime,
-      updatedAt: new Date().toISOString(),
-      level: null,
-    })) ??
-    folder?.children ??
-    []
+  const kinderen = folder?.children ?? []
+  const mappen = kinderen.filter((k) => k.kind === 'folder').length
+  const bestanden = kinderen.length - mappen
+  const omvang = kinderen.reduce((totaal, k) => totaal + (k.size ?? 0), 0)
+  const huidigeNaam = folder?.node.name || 'Alle bestanden'
+
+  const rijen: Entry[] = treffers
+    ? treffers.map((t) => ({
+        id: t.id,
+        kind: t.kind,
+        name: t.name,
+        size: t.size,
+        mime: t.mime,
+        updatedAt: new Date().toISOString(),
+        level: null,
+      }))
+    : kinderen
 
   return (
-    <>
-      <header className="top">
-        <button className="brand" onClick={() => setFolderId('root')}>
-          Kluis
-        </button>
-        <input
-          className="zoek"
-          type="search"
-          placeholder="Zoek op naam of inhoud"
-          value={zoekterm}
-          onChange={(e) => setZoekterm(e.target.value)}
-        />
-        <span className="spacer" />
-        <a href="/links">Gedeeld</a>
-        <a href="/prullenbak">Prullenbak</a>
-        {user.isAdmin && <a href="/beheer">Beheer</a>}
-        <a href="/instellingen">Instellingen</a>
-        <button
-          className="link"
-          onClick={() => void api.post('/api/auth/logout').then(onLoggedOut)}
-        >
-          Afmelden
-        </button>
-      </header>
+    <Schil
+      user={user}
+      actief="bestanden"
+      kruimel={huidigeNaam}
+      zoekterm={zoekterm}
+      onZoek={setZoekterm}
+    >
+      {fout && <p className="fout">{fout}</p>}
 
-      <main
+      {treffers ? (
+        <div className="paginakop">
+          <div>
+            <h1>Zoekresultaten</h1>
+            <p>
+              {treffers.length} {treffers.length === 1 ? 'resultaat' : 'resultaten'} voor{' '}
+              {zoekterm.trim()}, alleen wat je mag zien.
+            </p>
+          </div>
+          <div className="acties">
+            <button className="knop" onClick={() => setZoekterm('')}>
+              Terug naar de map
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <nav className="pad">
+            {folder?.path.map((deel, index) => (
+              <span key={deel.id}>
+                {index > 0 && <span className="scheiding">/</span>}
+                <button onClick={() => setFolderId(deel.id)}>{deel.name || 'Hoofdmap'}</button>
+              </span>
+            ))}
+          </nav>
+
+          <div className="paginakop">
+            <div>
+              <h1>{huidigeNaam}</h1>
+              <p>
+                {folder?.node.level
+                  ? `Je hebt hier ${folder.node.level}-rechten.`
+                  : 'Doorgangsmap: je ziet alleen wat verderop met je gedeeld is.'}
+              </p>
+            </div>
+            {mag('editor') && (
+              <div className="acties">
+                <button className="knop donker" onClick={nieuweMap}>
+                  <IcoonNieuweMap size={16} />
+                  Nieuwe map
+                </button>
+                <button className="knop" onClick={() => bestandKiezer.current?.click()}>
+                  <IcoonUpload size={16} />
+                  Bestanden
+                </button>
+                <button className="knop" onClick={() => mapKiezer.current?.click()}>
+                  <IcoonMap size={16} />
+                  Map uploaden
+                </button>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      <input
+        ref={bestandKiezer}
+        type="file"
+        multiple
+        hidden
+        onChange={(e) => {
+          if (e.target.files) uploaden(e.target.files)
+          e.target.value = ''
+        }}
+      />
+      <input
+        ref={mapKiezer}
+        type="file"
+        multiple
+        hidden
+        // webkitdirectory staat niet in de React-typings maar werkt in elke
+        // browser die mapupload ondersteunt.
+        {...{ webkitdirectory: '' }}
+        onChange={(e) => {
+          if (e.target.files) uploaden(e.target.files)
+          e.target.value = ''
+        }}
+      />
+
+      {!treffers && !bandWeg && mag('editor') && (
+        <section className="band">
+          <header>
+            <h2>Aan de slag in deze map</h2>
+            <button
+              onClick={() => {
+                localStorage.setItem(BAND_WEG, 'ja')
+                setBandWeg(true)
+              }}
+            >
+              Verbergen
+            </button>
+          </header>
+          <div className="tegels">
+            <button className="tegel" onClick={() => bestandKiezer.current?.click()}>
+              <IcoonPijlRechts size={15} className="pijl" />
+              <span className="icoontegel blauw">
+                <IcoonUpload size={18} />
+              </span>
+              <h3>Bestanden toevoegen</h3>
+              <p>Slepen kan ook. Een onderbroken upload gaat verder waar hij bleef.</p>
+            </button>
+            <button className="tegel" onClick={nieuweMap}>
+              <IcoonPijlRechts size={15} className="pijl" />
+              <span className="icoontegel groen">
+                <IcoonNieuweMap size={18} />
+              </span>
+              <h3>Map maken</h3>
+              <p>Rechten op een map gelden voor alles wat eronder staat.</p>
+            </button>
+            <button
+              className="tegel"
+              onClick={() =>
+                folder &&
+                setDialoog({
+                  soort: 'delen',
+                  entry: {
+                    id: folder.node.id,
+                    kind: 'folder',
+                    name: huidigeNaam,
+                    size: null,
+                    mime: null,
+                    updatedAt: new Date().toISOString(),
+                    level: folder.node.level,
+                  },
+                })
+              }
+            >
+              <IcoonPijlRechts size={15} className="pijl" />
+              <span className="icoontegel roze">
+                <IcoonDelen size={18} />
+              </span>
+              <h3>Deze map delen</h3>
+              <p>Een link met wachtwoord, vervaldatum en een limiet op downloads.</p>
+            </button>
+            <a className="tegel" href="/instellingen">
+              <IcoonPijlRechts size={15} className="pijl" />
+              <span className="icoontegel amber">
+                <IcoonSleutel size={18} />
+              </span>
+              <h3>Koppelen met je verkenner</h3>
+              <p>Via WebDAV werken Verkenner, Cyberduck en rclone rechtstreeks.</p>
+            </a>
+          </div>
+        </section>
+      )}
+
+      {!treffers && (
+        <>
+          <div className="strook">
+            <div>
+              <span className="icoontegel blauw" style={{ margin: 0 }}>
+                <IcoonMap size={18} />
+              </span>
+              <div>
+                <div className="label">Mappen</div>
+                <div className="waarde">{mappen}</div>
+              </div>
+            </div>
+            <div>
+              <span className="icoontegel groen" style={{ margin: 0 }}>
+                <IcoonBestand size={18} />
+              </span>
+              <div>
+                <div className="label">Bestanden</div>
+                <div className="waarde">{bestanden}</div>
+              </div>
+            </div>
+            <div>
+              <span className="icoontegel amber" style={{ margin: 0 }}>
+                <IcoonKluis size={18} />
+              </span>
+              <div>
+                <div className="label">
+                  Omvang <IcoonInfo />
+                </div>
+                <div className="waarde">{omvang === 0 ? '0 B' : grootte(omvang)}</div>
+              </div>
+            </div>
+            <div>
+              <span className="icoontegel roze" style={{ margin: 0 }}>
+                <IcoonDelen size={18} />
+              </span>
+              <div>
+                <div className="label">Jouw recht</div>
+                <div className="waarde">{folder?.node.level ?? 'doorgang'}</div>
+              </div>
+            </div>
+          </div>
+          <p className="voetnoot">
+            De omvang telt wat er in deze map staat, niet wat er in de submappen zit.
+          </p>
+        </>
+      )}
+
+      <section
+        className="paneel"
         onDragOver={(e) => {
           e.preventDefault()
           setSleept(true)
@@ -273,91 +473,50 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
         onDragLeave={() => setSleept(false)}
         onDrop={loslaten}
       >
-        {error && <p className="notice">{error}</p>}
-
-        {treffers ? (
-          <p className="crumbs">
-            {treffers.length} resultaten voor {zoekterm}{' '}
-            <button className="link" onClick={() => setZoekterm('')}>
-              terug naar de map
-            </button>
-          </p>
-        ) : (
-          <nav className="crumbs">
-            {folder?.path.map((deel, index) => (
-              <span key={deel.id}>
-                {index > 0 && <span className="sep">/</span>}
-                <button onClick={() => setFolderId(deel.id)}>{deel.name || 'Hoofdmap'}</button>
-              </span>
-            ))}
-          </nav>
-        )}
-
-        {!treffers && mag('editor') && (
-          <div className="actions">
-            <button onClick={nieuweMap}>Nieuwe map</button>
-            <button onClick={() => bestandKiezer.current?.click()}>Bestanden</button>
-            <button onClick={() => mapKiezer.current?.click()}>Map uploaden</button>
-            <input
-              ref={bestandKiezer}
-              type="file"
-              multiple
-              hidden
-              onChange={(e) => {
-                if (e.target.files) uploaden(e.target.files)
-                e.target.value = ''
-              }}
-            />
-            <input
-              ref={mapKiezer}
-              type="file"
-              multiple
-              hidden
-              // webkitdirectory staat niet in de React-typings maar werkt in
-              // elke browser die mapupload ondersteunt.
-              {...{ webkitdirectory: '' }}
-              onChange={(e) => {
-                if (e.target.files) uploaden(e.target.files)
-                e.target.value = ''
-              }}
-            />
-            {bezig && <span className="progress">Uploaden: {bezig}</span>}
-          </div>
-        )}
+        <header>
+          <h2>{treffers ? 'Gevonden' : 'Inhoud'}</h2>
+          <span className="rek" />
+          {bezig && <span className="bol aan">Uploaden: {bezig}</span>}
+        </header>
 
         <table>
           <thead>
             <tr>
               <th>Naam</th>
+              <th>Toegang</th>
               <th>Grootte</th>
-              <th>Gewijzigd</th>
+              <th>{treffers ? 'Pad' : 'Gewijzigd'}</th>
               <th />
             </tr>
           </thead>
           <tbody>
             {rijen.map((entry, index) => (
-              <tr className="entry" key={entry.id}>
-                <td className="name">
+              <tr key={entry.id}>
+                <td className="naam">
                   <button onClick={() => void openen(entry)}>
-                    {entry.kind === 'folder' ? `${entry.name}/` : entry.name}
+                    {entry.kind === 'folder' ? <IcoonMap size={17} /> : <IcoonBestand size={17} />}
+                    {entry.name}
                   </button>
-                  {treffers?.[index]?.path && <div className="pad">{treffers[index]!.path}</div>}
-                  {treffers?.[index]?.fragment && (
-                    <div className="fragment">{treffers[index]!.fragment}</div>
+                </td>
+                <td>
+                  {entry.level ? (
+                    <span className="chip">{entry.level}</span>
+                  ) : (
+                    <span className="merkje-grijs">doorgang</span>
                   )}
                 </td>
-                <td className="size">{grootte(entry.size)}</td>
-                <td className="when">
-                  {treffers ? '' : opgemaakt.format(new Date(entry.updatedAt))}
+                <td className="grijs">{entry.size === null ? '' : grootte(entry.size)}</td>
+                <td className="grijs">
+                  {treffers ? treffers[index]?.path : opgemaakt.format(new Date(entry.updatedAt))}
                 </td>
-                <td className="tools">
+                <td className="gereedschap">
                   {entry.kind === 'file' && (
                     <>
-                      <button className="link" onClick={() => void download(entry)}>
+                      <button className="tekstknop" onClick={() => void download(entry)}>
                         Downloaden
                       </button>
                       <button
-                        className="link"
+                        className="tekstknop"
                         onClick={() => setDialoog({ soort: 'versies', entry })}
                       >
                         Versies
@@ -367,22 +526,22 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
                   {!treffers && mag('editor') && (
                     <>
                       <button
-                        className="link"
+                        className="tekstknop"
                         onClick={() => setDialoog({ soort: 'delen', entry })}
                       >
                         Delen
                       </button>
-                      <button className="link" onClick={() => hernoem(entry)}>
+                      <button className="tekstknop" onClick={() => hernoem(entry)}>
                         Hernoemen
                       </button>
-                      <button className="link" onClick={() => verwijder(entry)}>
+                      <button className="tekstknop" onClick={() => verwijder(entry)}>
                         Verwijderen
                       </button>
                     </>
                   )}
                   {!treffers && mag('manager') && entry.kind === 'folder' && (
                     <button
-                      className="link"
+                      className="tekstknop"
                       onClick={() => setDialoog({ soort: 'rechten', entry })}
                     >
                       Rechten
@@ -395,15 +554,34 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
         </table>
 
         {rijen.length === 0 && (
-          <p className="empty">{treffers ? 'Niets gevonden.' : 'Deze map is leeg.'}</p>
+          <p className="leeg">{treffers ? 'Niets gevonden.' : 'Deze map is leeg.'}</p>
         )}
 
         {!treffers && mag('editor') && (
-          <div className={sleept ? 'dropzone over' : 'dropzone'}>
-            Sleep bestanden of mappen hierheen om ze te uploaden.
+          <div className="paneelvoet">
+            <div>
+              <h3>{sleept ? `Laat los om te uploaden naar ${huidigeNaam}` : 'Slepen werkt ook'}</h3>
+              <p>
+                Laat bestanden of een hele map los op deze tabel. Mappen worden aangemaakt zoals ze
+                op je schijf staan.
+              </p>
+            </div>
+            <button className="knop" onClick={() => mapKiezer.current?.click()}>
+              Map kiezen
+            </button>
           </div>
         )}
-      </main>
+      </section>
+
+      <p className="voetnoot" style={{ margin: '18px 0 0' }}>
+        Aangemeld als {user.displayName}.{' '}
+        <button
+          className="tekstknop blauw"
+          onClick={() => void api.post('/api/auth/logout').then(onLoggedOut)}
+        >
+          Afmelden
+        </button>
+      </p>
 
       {dialoog?.soort === 'delen' && (
         <Dialog title={`Delen: ${dialoog.entry.name}`} onClose={() => setDialoog(null)}>
@@ -431,7 +609,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
           <Voorbeeld entry={dialoog.entry} url={dialoog.url} />
         </Dialog>
       )}
-    </>
+    </Schil>
   )
 }
 

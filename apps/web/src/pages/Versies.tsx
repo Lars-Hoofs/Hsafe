@@ -41,14 +41,14 @@ export function Versies({ nodeId, onTeruggezet }: { nodeId: string; onTeruggezet
               {version.current && ' (huidig)'}
               {version.scanStatus === 'infected' && ' - in quarantaine'}
             </td>
-            <td className="size">{grootte(version.size)}</td>
-            <td className="when">{opgemaakt.format(new Date(version.createdAt))}</td>
+            <td className="grijs">{grootte(version.size)}</td>
+            <td className="grijs">{opgemaakt.format(new Date(version.createdAt))}</td>
             <td className="tools">
-              <button className="link" onClick={() => void download(version)}>
+              <button className="tekstknop" onClick={() => void download(version)}>
                 Downloaden
               </button>
               {!version.current && version.scanStatus !== 'infected' && (
-                <button className="link" onClick={() => void zetTerug(version)}>
+                <button className="tekstknop" onClick={() => void zetTerug(version)}>
                   Terugzetten
                 </button>
               )}

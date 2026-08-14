@@ -23,7 +23,7 @@ test('eerste beheerder aanmaken en aanmelden', async ({ page }) => {
   await page.getByLabel('Wachtwoord, minstens twaalf tekens').fill(WACHTWOORD)
   await page.getByRole('button', { name: 'Aanmaken' }).click()
 
-  await expect(page.getByRole('heading', { name: 'Kluis' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Aanmelden bij Kluis' })).toBeVisible()
   await page.getByLabel('E-mailadres').fill(BEHEERDER)
   await page.getByLabel('Wachtwoord').fill(WACHTWOORD)
   await page.getByRole('button', { name: 'Aanmelden' }).click()
@@ -39,9 +39,9 @@ test('map maken, bestand uploaden, zoeken en delen', async ({ page, context }) =
 
   page.once('dialog', (dialoog) => void dialoog.accept('Projecten'))
   await page.getByRole('button', { name: 'Nieuwe map' }).click()
-  await expect(page.getByRole('button', { name: 'Projecten/' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Projecten' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Projecten/' }).click()
+  await page.getByRole('button', { name: 'Projecten' }).click()
   await expect(page.getByText('Deze map is leeg.')).toBeVisible()
 
   await page.getByRole('button', { name: 'Bestanden', exact: true }).click()
@@ -57,12 +57,12 @@ test('map maken, bestand uploaden, zoeken en delen', async ({ page, context }) =
 
   // Zoeken op de inhoud werkt pas als de worker het bestand heeft geindexeerd.
   await expect(async () => {
-    await page.getByPlaceholder('Zoek op naam of inhoud').fill('begroting')
-    await expect(page.getByText('resultaten voor begroting')).toBeVisible()
+    await page.getByPlaceholder('Zoeken').fill('begroting')
+    await expect(page.getByText(/resultaa?t(en)? voor begroting/)).toBeVisible()
     await expect(page.getByRole('button', { name: 'notulen.txt' })).toBeVisible()
   }).toPass({ timeout: 30_000 })
 
-  await page.getByPlaceholder('Zoek op naam of inhoud').fill('')
+  await page.getByPlaceholder('Zoeken').fill('')
 
   await page
     .getByRole('row', { name: /notulen\.txt/ })
@@ -92,14 +92,14 @@ test('verwijderen en terugzetten via de prullenbak', async ({ page }) => {
 
   page.once('dialog', (dialoog) => void dialoog.accept('Tijdelijk'))
   await page.getByRole('button', { name: 'Nieuwe map' }).click()
-  await expect(page.getByRole('button', { name: 'Tijdelijk/' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Tijdelijk' })).toBeVisible()
 
   page.once('dialog', (dialoog) => void dialoog.accept())
   await page
     .getByRole('row', { name: /Tijdelijk/ })
     .getByRole('button', { name: 'Verwijderen' })
     .click()
-  await expect(page.getByRole('button', { name: 'Tijdelijk/' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Tijdelijk' })).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Prullenbak' }).click()
   await expect(page.getByRole('heading', { name: 'Prullenbak' })).toBeVisible()
@@ -109,8 +109,8 @@ test('verwijderen en terugzetten via de prullenbak', async ({ page }) => {
     .click()
   await expect(page.getByText('De prullenbak is leeg.')).toBeVisible()
 
-  await page.getByRole('link', { name: 'Terug naar de bestanden' }).click()
-  await expect(page.getByRole('button', { name: 'Tijdelijk/' })).toBeVisible()
+  await page.getByRole('link', { name: 'Alle bestanden' }).click()
+  await expect(page.getByRole('button', { name: 'Tijdelijk' })).toBeVisible()
 })
 
 test('beheer toont gebruikers en de audit log', async ({ page }) => {
@@ -119,9 +119,10 @@ test('beheer toont gebruikers en de audit log', async ({ page }) => {
   await page.getByLabel('Wachtwoord').fill(WACHTWOORD)
   await page.getByRole('button', { name: 'Aanmelden' }).click()
 
-  await page.getByRole('link', { name: 'Beheer' }).click()
+  await page.getByRole('link', { name: 'Gebruikers' }).click()
   await expect(page.getByRole('heading', { name: 'Gebruikers' })).toBeVisible()
-  await expect(page.getByText(BEHEERDER)).toBeVisible()
+  // Het adres staat ook in de kruimelbalk; we willen de rij in de tabel.
+  await expect(page.getByRole('cell', { name: BEHEERDER })).toBeVisible()
 
   await page.getByRole('button', { name: 'Audit log' }).click()
   await expect(page.getByText('node.folder.created').first()).toBeVisible()

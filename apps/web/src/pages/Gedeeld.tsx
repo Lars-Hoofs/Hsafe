@@ -107,9 +107,12 @@ export function Gedeeld() {
 
   if (error && !inhoud) {
     return (
-      <div className="gate">
-        <h1>Kluis</h1>
-        <p className="notice">{error}</p>
+      <div className="poort">
+        <div className="poortkaart">
+          <span className="merk">K</span>
+          <h1>Deze link doet het niet</h1>
+          <p className="lead">{error}</p>
+        </div>
       </div>
     )
   }
@@ -118,22 +121,25 @@ export function Gedeeld() {
 
   if (inhoud.requiresPassword) {
     return (
-      <div className="gate">
-        <h1>{inhoud.name}</h1>
-        <p className="lead">Deze link is met een wachtwoord beveiligd.</p>
-        {error && <p className="notice">{error}</p>}
-        <label>
-          <span>Wachtwoord</span>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && void ontgrendel()}
-          />
-        </label>
-        <button className="primary" onClick={() => void ontgrendel()}>
-          Openen
-        </button>
+      <div className="poort">
+        <div className="poortkaart">
+          <span className="merk">K</span>
+          <h1>{inhoud.name}</h1>
+          <p className="lead">Deze link is met een wachtwoord beveiligd.</p>
+          {error && <p className="fout">{error}</p>}
+          <label className="veld">
+            <span>Wachtwoord</span>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && void ontgrendel()}
+            />
+          </label>
+          <button className="knop donker" onClick={() => void ontgrendel()}>
+            Openen
+          </button>
+        </div>
       </div>
     )
   }
@@ -142,31 +148,36 @@ export function Gedeeld() {
 
   return (
     <>
-      <header className="top">
-        <span className="brand">Kluis</span>
-        <span className="spacer" />
-        <span className="who">gedeeld met je</span>
+      <header className="balk">
+        <span className="merk">K</span>
+        <span className="streep">/</span>
+        <span className="kruimel">gedeeld met je</span>
       </header>
 
-      <main>
-        <h1>{huidige.name}</h1>
-        {error && <p className="notice">{error}</p>}
+      <main className="vlak" style={{ height: 'calc(100% - 52px)' }}>
+        <div className="paginakop">
+          <div>
+            <h1>{huidige.name}</h1>
+            <p>Deze link is met je gedeeld. Je ziet alleen wat erachter zit.</p>
+          </div>
+        </div>
+        {error && <p className="fout">{error}</p>}
 
         {nodeId && nodeId !== inhoud.root?.id && (
-          <button className="link" onClick={() => setNodeId(inhoud.root?.id ?? null)}>
+          <button className="tekstknop" onClick={() => setNodeId(inhoud.root?.id ?? null)}>
             terug naar het begin
           </button>
         )}
 
         {huidige.kind === 'file' ? (
           <p>
-            <button className="primary" onClick={() => void download()}>
+            <button className="knop donker" onClick={() => void download()}>
               Downloaden
             </button>
           </p>
         ) : (
           <>
-            <table>
+            <table className="paneel" style={{ background: '#fff' }}>
               <tbody>
                 {inhoud.children?.map((kind) => (
                   <tr key={kind.id}>
@@ -177,18 +188,18 @@ export function Gedeeld() {
                         <button onClick={() => void download(kind.id)}>{kind.name}</button>
                       )}
                     </td>
-                    <td className="size">{grootte(kind.size)}</td>
+                    <td className="grijs">{grootte(kind.size)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {inhoud.children?.length === 0 && <p className="empty">Deze map is leeg.</p>}
+            {inhoud.children?.length === 0 && <p className="leeg">Deze map is leeg.</p>}
           </>
         )}
 
         {inhoud.allowUpload && (
           <p>
-            <label>
+            <label className="veld">
               <span>Bestand toevoegen</span>
               <input
                 type="file"

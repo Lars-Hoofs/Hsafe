@@ -58,8 +58,8 @@ export function App() {
         />
       )
     case 'binnen':
-      if (pad.startsWith('/beheer') && stand.user.isAdmin) return <Beheer />
-      if (pad.startsWith('/prullenbak')) return <Prullenbak />
+      if (pad.startsWith('/beheer') && stand.user.isAdmin) return <Beheer user={stand.user} />
+      if (pad.startsWith('/prullenbak')) return <Prullenbak user={stand.user} />
       if (pad.startsWith('/links')) return <Links user={stand.user} />
       if (pad.startsWith('/bewerken/')) return <Bewerken />
       if (pad.startsWith('/instellingen')) return <Instellingen user={stand.user} />

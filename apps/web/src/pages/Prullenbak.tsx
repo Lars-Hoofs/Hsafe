@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { api, ApiError, grootte, opgemaakt, type TrashItem } from '../api.js'
+import { api, ApiError, grootte, opgemaakt, type TrashItem, type User } from '../api.js'
+import { Schil } from '../components/Schil.js'
+import { IcoonBestand, IcoonMap } from '../components/Icons.js'
 
-export function Prullenbak() {
+export function Prullenbak({ user }: { user: User }) {
   const [items, setItems] = useState<TrashItem[]>([])
-  const [error, setError] = useState<string | null>(null)
+  const [fout, setFout] = useState<string | null>(null)
 
   const laden = () =>
     api.get<{ items: TrashItem[] }>('/api/trash').then((antwoord) => setItems(antwoord.items))
@@ -13,33 +15,33 @@ export function Prullenbak() {
   }, [])
 
   async function probeer(actie: () => Promise<unknown>) {
-    setError(null)
+    setFout(null)
     try {
       await actie()
       await laden()
     } catch (probleem) {
-      setError(probleem instanceof ApiError ? probleem.message : 'Actie mislukt')
+      setFout(probleem instanceof ApiError ? probleem.message : 'Actie mislukt')
     }
   }
 
   return (
-    <>
-      <header className="top">
-        <a className="brand" href="/">
-          Kluis
-        </a>
-        <span className="spacer" />
-        <a href="/">Terug naar de bestanden</a>
-      </header>
+    <Schil user={user} actief="prullenbak">
+      {fout && <p className="fout">{fout}</p>}
 
-      <main>
-        <h1>Prullenbak</h1>
-        <p className="uitleg">
-          Wat hier staat wordt na de ingestelde bewaartermijn vanzelf definitief verwijderd. Je ziet
-          alleen wat je zelf mocht zien.
-        </p>
-        {error && <p className="notice">{error}</p>}
+      <div className="paginakop">
+        <div>
+          <h1>Prullenbak</h1>
+          <p>
+            Je ziet alleen wat je zelf mocht zien. Wat hier staat verdwijnt vanzelf na de ingestelde
+            bewaartermijn.
+          </p>
+        </div>
+      </div>
 
+      <section className="paneel">
+        <header>
+          <h2>Weggegooid</h2>
+        </header>
         <table>
           <thead>
             <tr>
@@ -52,19 +54,31 @@ export function Prullenbak() {
           <tbody>
             {items.map((item) => (
               <tr key={item.id}>
-                <td>{item.kind === 'folder' ? `${item.name}/` : item.name}</td>
-                <td className="size">{grootte(item.size)}</td>
-                <td className="when">{opgemaakt.format(new Date(item.deletedAt))}</td>
-                <td className="tools">
+                <td className="naam">
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 9,
+                      fontWeight: 500,
+                    }}
+                  >
+                    {item.kind === 'folder' ? <IcoonMap size={17} /> : <IcoonBestand size={17} />}
+                    {item.name}
+                  </span>
+                </td>
+                <td className="grijs">{item.size === null ? '' : grootte(item.size)}</td>
+                <td className="grijs">{opgemaakt.format(new Date(item.deletedAt))}</td>
+                <td className="gereedschap">
                   <button
-                    className="link"
+                    className="tekstknop"
                     onClick={() => void probeer(() => api.post(`/api/trash/${item.id}/restore`))}
                   >
                     Terugzetten
                   </button>
                   {item.canPurge && (
                     <button
-                      className="link"
+                      className="tekstknop"
                       onClick={() => {
                         if (confirm(`${item.name} definitief verwijderen? Dit kan niet terug.`)) {
                           void probeer(() => api.del(`/api/trash/${item.id}`))
@@ -79,8 +93,8 @@ export function Prullenbak() {
             ))}
           </tbody>
         </table>
-        {items.length === 0 && <p className="empty">De prullenbak is leeg.</p>}
-      </main>
-    </>
+        {items.length === 0 && <p className="leeg">De prullenbak is leeg.</p>}
+      </section>
+    </Schil>
   )
 }

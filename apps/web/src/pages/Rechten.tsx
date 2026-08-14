@@ -43,10 +43,10 @@ export function Rechten({ nodeId }: { nodeId: string }) {
 
   return (
     <>
-      {error && <p className="notice">{error}</p>}
+      {error && <p className="fout">{error}</p>}
 
       <div className="veldrij">
-        <label>
+        <label className="veld">
           <span>Gebruiker of groep</span>
           <select value={subject} onChange={(e) => setSubject(e.target.value)}>
             <option value="">Kies iemand</option>
@@ -66,7 +66,7 @@ export function Rechten({ nodeId }: { nodeId: string }) {
             </optgroup>
           </select>
         </label>
-        <label>
+        <label className="veld">
           <span>Recht</span>
           <select value={level} onChange={(e) => setLevel(e.target.value as PermissionLevel)}>
             {PERMISSION_LEVELS.map((niveau) => (
@@ -76,7 +76,9 @@ export function Rechten({ nodeId }: { nodeId: string }) {
             ))}
           </select>
         </label>
-        <button onClick={() => void ken()}>Toekennen</button>
+        <button className="knop" onClick={() => void ken()}>
+          Toekennen
+        </button>
       </div>
 
       <p className="uitleg">
@@ -96,11 +98,11 @@ export function Rechten({ nodeId }: { nodeId: string }) {
           {rechten.map((recht) => (
             <tr key={recht.id}>
               <td>
-                {recht.name} <span className="size">({recht.subjectType})</span>
+                {recht.name} <span className="grijs">({recht.subjectType})</span>
               </td>
               <td>{recht.level}</td>
               <td className="tools">
-                <button className="link" onClick={() => void neemTerug(recht.id)}>
+                <button className="tekstknop" onClick={() => void neemTerug(recht.id)}>
                   Intrekken
                 </button>
               </td>
@@ -108,7 +110,7 @@ export function Rechten({ nodeId }: { nodeId: string }) {
           ))}
         </tbody>
       </table>
-      {rechten.length === 0 && <p className="empty">Hier staat nog niets; alles wordt geerfd.</p>}
+      {rechten.length === 0 && <p className="leeg">Hier staat nog niets; alles wordt geerfd.</p>}
     </>
   )
 }

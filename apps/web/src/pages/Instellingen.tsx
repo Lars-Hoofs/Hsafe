@@ -1,26 +1,23 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError, grootte, opgemaakt, type Ruimte, type User } from '../api.js'
+import { Schil } from '../components/Schil.js'
 
 export function Instellingen({ user }: { user: User }) {
   return (
-    <>
-      <header className="top">
-        <a className="brand" href="/">
-          Kluis
-        </a>
-        <span className="spacer" />
-        <a href="/">Terug naar de bestanden</a>
-      </header>
-
-      <main className="smal">
-        <h1>{user.displayName}</h1>
-        <p className="uitleg">{user.email}</p>
+    <Schil user={user} actief="instellingen">
+      <div className="smal">
+        <div className="paginakop">
+          <div>
+            <h1>{user.displayName}</h1>
+            <p>{user.email}</p>
+          </div>
+        </div>
         <Opslag />
         <Wachtwoord />
         <Tweefactor user={user} />
         <AppWachtwoorden />
-      </main>
-    </>
+      </div>
+    </Schil>
   )
 }
 
@@ -37,7 +34,7 @@ function Opslag() {
   if (!ruimte) return null
 
   return (
-    <section>
+    <section className="blok">
       <h2>Opslag</h2>
       <p>
         {grootte(ruimte.used)} in gebruik
@@ -72,19 +69,21 @@ function Wachtwoord() {
   }
 
   return (
-    <section>
+    <section className="blok">
       <h2>Wachtwoord</h2>
-      {error && <p className="notice">{error}</p>}
+      {error && <p className="fout">{error}</p>}
       {melding && <p className="melding">{melding}</p>}
-      <label>
+      <label className="veld">
         <span>Huidig wachtwoord</span>
         <input type="password" value={huidig} onChange={(e) => setHuidig(e.target.value)} />
       </label>
-      <label>
+      <label className="veld">
         <span>Nieuw wachtwoord, minstens twaalf tekens</span>
         <input type="password" value={nieuw} onChange={(e) => setNieuw(e.target.value)} />
       </label>
-      <button onClick={() => void wijzig()}>Wijzigen</button>
+      <button className="knop" onClick={() => void wijzig()}>
+        Wijzigen
+      </button>
     </section>
   )
 }
@@ -126,14 +125,14 @@ function AppWachtwoorden() {
   }
 
   return (
-    <section>
+    <section className="blok">
       <h2>App-wachtwoorden</h2>
       <p className="uitleg">
         Voor het koppelen van Verkenner, Finder, Cyberduck of rclone via WebDAV. Zo'n programma
         bewaart inloggegevens in platte tekst en kan niet met tweefactor overweg, dus geef het een
         eigen wachtwoord dat je los kunt intrekken. Serveradres: <code>{davUrl}</code>
       </p>
-      {error && <p className="notice">{error}</p>}
+      {error && <p className="fout">{error}</p>}
 
       {nieuw && (
         <div className="melding">
@@ -146,11 +145,11 @@ function AppWachtwoorden() {
       )}
 
       <div className="veldrij">
-        <label>
+        <label className="veld">
           <span>Naam, bijvoorbeeld het apparaat</span>
           <input value={naam} onChange={(e) => setNaam(e.target.value)} />
         </label>
-        <button onClick={() => void maak()} disabled={naam.trim() === ''}>
+        <button className="knop" onClick={() => void maak()} disabled={naam.trim() === ''}>
           Aanmaken
         </button>
       </div>
@@ -161,7 +160,7 @@ function AppWachtwoorden() {
             {item.name}, laatst gebruikt{' '}
             {item.lastUsedAt ? opgemaakt.format(new Date(item.lastUsedAt)) : 'nooit'}{' '}
             <button
-              className="link"
+              className="tekstknop"
               onClick={() => void api.del(`/api/app-passwords/${item.id}`).then(() => void laden())}
             >
               intrekken
@@ -216,9 +215,9 @@ function Tweefactor({ user }: { user: User }) {
   }
 
   return (
-    <section>
+    <section className="blok">
       <h2>Tweefactor</h2>
-      {error && <p className="notice">{error}</p>}
+      {error && <p className="fout">{error}</p>}
 
       {codes && (
         <div className="melding">
@@ -233,7 +232,7 @@ function Tweefactor({ user }: { user: User }) {
       {aan && !qr && (
         <p>
           Tweefactor staat aan.{' '}
-          <button className="link" onClick={() => void uit()}>
+          <button className="tekstknop" onClick={() => void uit()}>
             uitzetten
           </button>
         </p>
@@ -241,7 +240,10 @@ function Tweefactor({ user }: { user: User }) {
 
       {!aan && !qr && (
         <p>
-          Tweefactor staat uit. <button onClick={() => void begin()}>Instellen</button>
+          Tweefactor staat uit.{' '}
+          <button className="knop" onClick={() => void begin()}>
+            Instellen
+          </button>
         </p>
       )}
 
@@ -249,12 +251,12 @@ function Tweefactor({ user }: { user: User }) {
         <>
           <p>Scan deze code met je authenticator-app en vul daarna de zes cijfers in.</p>
           <img src={qr} alt="QR-code voor je authenticator" />
-          <p className="size">Werkt scannen niet? Voer dit geheim handmatig in: {secret}</p>
-          <label>
+          <p className="uitleg">Werkt scannen niet? Voer dit geheim handmatig in: {secret}</p>
+          <label className="veld">
             <span>Code uit de app</span>
             <input value={code} onChange={(e) => setCode(e.target.value)} />
           </label>
-          <button className="primary" onClick={() => void bevestig()}>
+          <button className="knop donker" onClick={() => void bevestig()}>
             Aanzetten
           </button>
         </>

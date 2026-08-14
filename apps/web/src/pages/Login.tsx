@@ -10,7 +10,7 @@ export function Login({ onLoggedIn }: { onLoggedIn: (user: User) => void }) {
   const [challenge, setChallenge] = useState<string | null>(null)
   const [vergeten, setVergeten] = useState(false)
   const [melding, setMelding] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [fout, setFout] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [sso, setSso] = useState<{ enabled: boolean; label: string } | null>(null)
 
@@ -23,11 +23,11 @@ export function Login({ onLoggedIn }: { onLoggedIn: (user: User) => void }) {
 
   async function probeer(actie: () => Promise<void>) {
     setBusy(true)
-    setError(null)
+    setFout(null)
     try {
       await actie()
     } catch (probleem) {
-      setError(probleem instanceof ApiError ? probleem.message : 'Er ging iets mis')
+      setFout(probleem instanceof ApiError ? probleem.message : 'Er ging iets mis')
     } finally {
       setBusy(false)
     }
@@ -62,93 +62,119 @@ export function Login({ onLoggedIn }: { onLoggedIn: (user: User) => void }) {
 
   if (challenge) {
     return (
-      <div className="gate">
-        <h1>Tweede stap</h1>
-        <p className="lead">Vul de code uit je authenticator-app in, of een herstelcode.</p>
-        {error && <p className="notice">{error}</p>}
-        <form onSubmit={tweedeStap}>
-          <label>
-            <span>Code</span>
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              autoComplete="one-time-code"
-              autoFocus
-              required
-            />
-          </label>
-          <button className="primary" type="submit" disabled={busy}>
-            {busy ? 'Bezig...' : 'Doorgaan'}
-          </button>
-        </form>
+      <div className="poort">
+        <div className="poortkaart">
+          <span className="merk">K</span>
+          <h1>Tweede stap</h1>
+          <p className="lead">Vul de code uit je authenticator-app in, of een herstelcode.</p>
+          {fout && <p className="fout">{fout}</p>}
+          <form onSubmit={tweedeStap}>
+            <label className="veld">
+              <span>Code</span>
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                autoComplete="one-time-code"
+                autoFocus
+                required
+              />
+            </label>
+            <button className="knop donker" type="submit" disabled={busy}>
+              {busy ? 'Bezig...' : 'Doorgaan'}
+            </button>
+          </form>
+        </div>
       </div>
     )
   }
 
   if (vergeten) {
     return (
-      <div className="gate">
-        <h1>Wachtwoord vergeten</h1>
-        <p className="lead">
-          Vul je e-mailadres in; je krijgt een link om een nieuw in te stellen.
-        </p>
-        {error && <p className="notice">{error}</p>}
-        {melding && <p className="melding">{melding}</p>}
-        <form onSubmit={herstel}>
-          <label>
-            <span>E-mailadres</span>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          </label>
-          <button className="primary" type="submit" disabled={busy}>
-            Versturen
-          </button>{' '}
-          <button type="button" className="link" onClick={() => setVergeten(false)}>
-            terug
-          </button>
-        </form>
+      <div className="poort">
+        <div className="poortkaart">
+          <span className="merk">K</span>
+          <h1>Wachtwoord vergeten</h1>
+          <p className="lead">
+            Vul je e-mailadres in; je krijgt een link om een nieuw in te stellen.
+          </p>
+          {fout && <p className="fout">{fout}</p>}
+          {melding && <p className="melding">{melding}</p>}
+          <form onSubmit={herstel}>
+            <label className="veld">
+              <span>E-mailadres</span>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </label>
+            <button className="knop donker" type="submit" disabled={busy}>
+              Versturen
+            </button>
+          </form>
+          <p className="poortvoet">
+            <button className="tekstknop blauw" onClick={() => setVergeten(false)}>
+              Terug naar aanmelden
+            </button>
+          </p>
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="gate">
-      <h1>Kluis</h1>
-      <p className="lead">Meld je aan om verder te gaan.</p>
-      {error && <p className="notice">{error}</p>}
-      <form onSubmit={aanmelden}>
-        <label>
-          <span>E-mailadres</span>
-          <input
-            type="email"
-            value={email}
-            autoComplete="username"
-            required
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <label>
-          <span>Wachtwoord</span>
-          <input
-            type="password"
-            value={password}
-            autoComplete="current-password"
-            required
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-        <button className="primary" type="submit" disabled={busy}>
-          {busy ? 'Bezig...' : 'Aanmelden'}
-        </button>{' '}
-        <button type="button" className="link" onClick={() => setVergeten(true)}>
-          wachtwoord vergeten
-        </button>
-      </form>
+    <div className="poort">
+      <div className="poortkaart">
+        <span className="merk">K</span>
+        <h1>Aanmelden bij Kluis</h1>
+        <p className="lead">De bestanden van je organisatie, op je eigen server.</p>
+        {fout && <p className="fout">{fout}</p>}
+        <form onSubmit={aanmelden}>
+          <label className="veld">
+            <span>E-mailadres</span>
+            <input
+              type="email"
+              value={email}
+              autoComplete="username"
+              required
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
+          <label className="veld">
+            <span>Wachtwoord</span>
+            <input
+              type="password"
+              value={password}
+              autoComplete="current-password"
+              required
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          <button className="knop donker" type="submit" disabled={busy}>
+            {busy ? 'Bezig...' : 'Aanmelden'}
+          </button>
+        </form>
 
-      {sso?.enabled && (
-        <p className="sso">
-          <a href="/api/auth/oidc/start">{sso.label}</a>
+        {sso?.enabled && (
+          <>
+            <div className="scheider" />
+            <a
+              className="knop"
+              href="/api/auth/oidc/start"
+              style={{ width: '100%', justifyContent: 'center' }}
+            >
+              {sso.label}
+            </a>
+          </>
+        )}
+
+        <p className="poortvoet">
+          <button className="tekstknop blauw" onClick={() => setVergeten(true)}>
+            Wachtwoord vergeten
+          </button>
         </p>
-      )}
+      </div>
     </div>
   )
 }

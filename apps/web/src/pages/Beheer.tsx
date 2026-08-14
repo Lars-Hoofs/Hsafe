@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api, ApiError, grootte, opgemaakt } from '../api.js'
+import { api, ApiError, grootte, opgemaakt, type User } from '../api.js'
+import { Schil } from '../components/Schil.js'
 
 type Beheerder = {
   id: string
@@ -24,40 +25,44 @@ type Regel = {
   detail: Record<string, unknown>
 }
 
-export function Beheer() {
-  const [tab, setTab] = useState<'gebruikers' | 'groepen' | 'log'>('gebruikers')
+type Tab = 'gebruikers' | 'groepen' | 'log'
+
+export function Beheer({ user }: { user: User }) {
+  const [tab, setTab] = useState<Tab>(
+    () => (new URLSearchParams(location.search).get('tab') as Tab | null) ?? 'gebruikers',
+  )
 
   return (
-    <>
-      <header className="top">
-        <a className="brand" href="/">
-          Kluis
-        </a>
-        <span className="spacer" />
-        <a href="/">Terug naar de bestanden</a>
-      </header>
+    <Schil
+      user={user}
+      actief={tab === 'groepen' ? 'groepen' : tab === 'log' ? 'logboek' : 'gebruikers'}
+    >
+      <div className="paginakop">
+        <div>
+          <h1>Beheer</h1>
+          <p>Gebruikers, groepen en het logboek van deze installatie.</p>
+        </div>
+      </div>
 
-      <main>
-        <nav className="tabs">
-          <button
-            className={tab === 'gebruikers' ? 'actief' : ''}
-            onClick={() => setTab('gebruikers')}
-          >
-            Gebruikers
-          </button>
-          <button className={tab === 'groepen' ? 'actief' : ''} onClick={() => setTab('groepen')}>
-            Groepen
-          </button>
-          <button className={tab === 'log' ? 'actief' : ''} onClick={() => setTab('log')}>
-            Audit log
-          </button>
-        </nav>
+      <nav className="tabs">
+        <button
+          className={tab === 'gebruikers' ? 'actief' : ''}
+          onClick={() => setTab('gebruikers')}
+        >
+          Gebruikers
+        </button>
+        <button className={tab === 'groepen' ? 'actief' : ''} onClick={() => setTab('groepen')}>
+          Groepen
+        </button>
+        <button className={tab === 'log' ? 'actief' : ''} onClick={() => setTab('log')}>
+          Audit log
+        </button>
+      </nav>
 
-        {tab === 'gebruikers' && <Gebruikers />}
-        {tab === 'groepen' && <Groepen />}
-        {tab === 'log' && <AuditLog />}
-      </main>
-    </>
+      {tab === 'gebruikers' && <Gebruikers />}
+      {tab === 'groepen' && <Groepen />}
+      {tab === 'log' && <AuditLog />}
+    </Schil>
   )
 }
 
@@ -112,8 +117,7 @@ function Gebruikers() {
 
   return (
     <>
-      <h1>Gebruikers</h1>
-      {error && <p className="notice">{error}</p>}
+      {error && <p className="fout">{error}</p>}
       {link && (
         <p className="melding">
           Er is geen SMTP ingesteld, dus verstuur deze link zelf:
@@ -122,7 +126,7 @@ function Gebruikers() {
       )}
 
       <div className="veldrij">
-        <label>
+        <label className="veld">
           <span>E-mailadres uitnodigen</span>
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
@@ -134,104 +138,110 @@ function Gebruikers() {
           />
           Als beheerder
         </label>
-        <button onClick={() => void nodigUit()}>Uitnodigen</button>
+        <button className="knop" onClick={() => void nodigUit()}>
+          Uitnodigen
+        </button>
       </div>
 
-      <table>
-        <thead>
-          <tr>
-            <th>Naam</th>
-            <th>E-mail</th>
-            <th>Rol</th>
-            <th>Opslag</th>
-            <th>Laatst aangemeld</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {users.map((user) => (
-            <tr key={user.id}>
-              <td>{user.displayName}</td>
-              <td className="size">{user.email}</td>
-              <td className="size">
-                {[
-                  user.isAdmin ? 'beheerder' : 'gebruiker',
-                  user.isActive ? null : 'gedeactiveerd',
-                  user.totpEnabled ? 'tweefactor' : null,
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
-              </td>
-              <td className="size">
-                {grootte(user.usedBytes)}
-                {' van '}
-                {(user.quotaBytes ?? standaardQuotum) === 0
-                  ? 'onbeperkt'
-                  : grootte(user.quotaBytes ?? standaardQuotum)}
-                <button
-                  className="link"
-                  onClick={() => {
-                    const antwoord = prompt(
-                      'Quotum in GB. Leeg laat de standaard gelden, 0 is onbeperkt.',
-                      user.quotaBytes === null ? '' : String(user.quotaBytes / 1000 ** 3),
-                    )
-                    if (antwoord === null) return
-                    const quotaBytes =
-                      antwoord.trim() === '' ? null : Math.round(Number(antwoord) * 1000 ** 3)
-                    if (quotaBytes !== null && !Number.isFinite(quotaBytes)) return
-                    void probeer(() => api.patch(`/api/admin/users/${user.id}`, { quotaBytes }))
-                  }}
-                >
-                  wijzigen
-                </button>
-              </td>
-              <td className="when">
-                {user.lastLoginAt ? opgemaakt.format(new Date(user.lastLoginAt)) : 'nooit'}
-              </td>
-              <td className="tools">
-                <button
-                  className="link"
-                  onClick={() =>
-                    void probeer(() =>
-                      api.patch(`/api/admin/users/${user.id}`, { isActive: !user.isActive }),
-                    )
-                  }
-                >
-                  {user.isActive ? 'Deactiveren' : 'Activeren'}
-                </button>
-                <button
-                  className="link"
-                  onClick={() =>
-                    void probeer(() =>
-                      api.patch(`/api/admin/users/${user.id}`, { isAdmin: !user.isAdmin }),
-                    )
-                  }
-                >
-                  {user.isAdmin ? 'Beheer afnemen' : 'Beheerder maken'}
-                </button>
-                {user.totpEnabled && (
+      <section className="paneel">
+        <header>
+          <h2>Gebruikers</h2>
+        </header>
+        <table>
+          <thead>
+            <tr>
+              <th>Naam</th>
+              <th>E-mail</th>
+              <th>Rol</th>
+              <th>Opslag</th>
+              <th>Laatst aangemeld</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {users.map((user) => (
+              <tr key={user.id}>
+                <td>{user.displayName}</td>
+                <td className="grijs">{user.email}</td>
+                <td className="grijs">
+                  {[
+                    user.isAdmin ? 'beheerder' : 'gebruiker',
+                    user.isActive ? null : 'gedeactiveerd',
+                    user.totpEnabled ? 'tweefactor' : null,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                </td>
+                <td className="grijs">
+                  {grootte(user.usedBytes)} van{' '}
+                  {(user.quotaBytes ?? standaardQuotum) === 0
+                    ? 'onbeperkt'
+                    : grootte(user.quotaBytes ?? standaardQuotum)}{' '}
                   <button
-                    className="link"
+                    className="tekstknop blauw"
+                    onClick={() => {
+                      const antwoord = prompt(
+                        'Quotum in GB. Leeg laat de standaard gelden, 0 is onbeperkt.',
+                        user.quotaBytes === null ? '' : String(user.quotaBytes / 1000 ** 3),
+                      )
+                      if (antwoord === null) return
+                      const quotaBytes =
+                        antwoord.trim() === '' ? null : Math.round(Number(antwoord) * 1000 ** 3)
+                      if (quotaBytes !== null && !Number.isFinite(quotaBytes)) return
+                      void probeer(() => api.patch(`/api/admin/users/${user.id}`, { quotaBytes }))
+                    }}
+                  >
+                    wijzigen
+                  </button>
+                </td>
+                <td className="grijs">
+                  {user.lastLoginAt ? opgemaakt.format(new Date(user.lastLoginAt)) : 'nooit'}
+                </td>
+                <td className="gereedschap">
+                  <button
+                    className="tekstknop"
                     onClick={() =>
-                      void probeer(() => api.post(`/api/admin/users/${user.id}/totp-reset`))
+                      void probeer(() =>
+                        api.patch(`/api/admin/users/${user.id}`, { isActive: !user.isActive }),
+                      )
                     }
                   >
-                    Tweefactor terugzetten
+                    {user.isActive ? 'Deactiveren' : 'Activeren'}
                   </button>
-                )}
-                <button
-                  className="link"
-                  onClick={() =>
-                    void probeer(() => api.post(`/api/admin/users/${user.id}/revoke-sessions`))
-                  }
-                >
-                  Uitloggen
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                  <button
+                    className="tekstknop"
+                    onClick={() =>
+                      void probeer(() =>
+                        api.patch(`/api/admin/users/${user.id}`, { isAdmin: !user.isAdmin }),
+                      )
+                    }
+                  >
+                    {user.isAdmin ? 'Beheer afnemen' : 'Beheerder maken'}
+                  </button>
+                  {user.totpEnabled && (
+                    <button
+                      className="tekstknop"
+                      onClick={() =>
+                        void probeer(() => api.post(`/api/admin/users/${user.id}/totp-reset`))
+                      }
+                    >
+                      Tweefactor terugzetten
+                    </button>
+                  )}
+                  <button
+                    className="tekstknop"
+                    onClick={() =>
+                      void probeer(() => api.post(`/api/admin/users/${user.id}/revoke-sessions`))
+                    }
+                  >
+                    Uitloggen
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
 
       {uitnodigingen.length > 0 && (
         <>
@@ -285,11 +295,10 @@ function Groepen() {
 
   return (
     <>
-      <h1>Groepen</h1>
-      {error && <p className="notice">{error}</p>}
+      {error && <p className="fout">{error}</p>}
 
       <div className="veldrij">
-        <label>
+        <label className="veld">
           <span>Nieuwe groep</span>
           <input value={naam} onChange={(e) => setNaam(e.target.value)} />
         </label>
@@ -305,44 +314,49 @@ function Groepen() {
         </button>
       </div>
 
-      <table>
-        <thead>
-          <tr>
-            <th>Naam</th>
-            <th>Leden</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {groepen.map((groep) => (
-            <tr key={groep.id}>
-              <td>{groep.name}</td>
-              <td className="size">{groep.members}</td>
-              <td className="tools">
-                <button
-                  className="link"
-                  onClick={() => {
-                    setOpen(groep.id)
-                    void ledenLaden(groep.id)
-                  }}
-                >
-                  Leden
-                </button>
-                <button
-                  className="link"
-                  onClick={() => {
-                    if (confirm(`Groep ${groep.name} verwijderen? De rechten gaan mee.`)) {
-                      void probeer(() => api.del(`/api/admin/groups/${groep.id}`))
-                    }
-                  }}
-                >
-                  Verwijderen
-                </button>
-              </td>
+      <section className="paneel">
+        <header>
+          <h2>Groepen</h2>
+        </header>
+        <table>
+          <thead>
+            <tr>
+              <th>Naam</th>
+              <th>Leden</th>
+              <th />
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {groepen.map((groep) => (
+              <tr key={groep.id}>
+                <td>{groep.name}</td>
+                <td className="grijs">{groep.members}</td>
+                <td className="gereedschap">
+                  <button
+                    className="tekstknop"
+                    onClick={() => {
+                      setOpen(groep.id)
+                      void ledenLaden(groep.id)
+                    }}
+                  >
+                    Leden
+                  </button>
+                  <button
+                    className="tekstknop"
+                    onClick={() => {
+                      if (confirm(`Groep ${groep.name} verwijderen? De rechten gaan mee.`)) {
+                        void probeer(() => api.del(`/api/admin/groups/${groep.id}`))
+                      }
+                    }}
+                  >
+                    Verwijderen
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
 
       {open && (
         <>
@@ -352,7 +366,7 @@ function Groepen() {
               <li key={lid.id}>
                 {lid.displayName}{' '}
                 <button
-                  className="link"
+                  className="tekstknop"
                   onClick={() =>
                     void probeer(() => api.del(`/api/admin/groups/${open}/members/${lid.id}`))
                   }
@@ -406,32 +420,40 @@ function AuditLog() {
 
   return (
     <>
-      <h1>Audit log</h1>
       <p className="uitleg">Alleen-lezen. Er is geen route die hier iets wijzigt of verwijdert.</p>
-      <table>
-        <thead>
-          <tr>
-            <th>Wanneer</th>
-            <th>Wie</th>
-            <th>Wat</th>
-            <th>Vanaf</th>
-          </tr>
-        </thead>
-        <tbody>
-          {regels.map((regel) => (
-            <tr key={regel.id}>
-              <td className="when">{opgemaakt.format(new Date(regel.at))}</td>
-              <td>{regel.actor ?? 'systeem'}</td>
-              <td>
-                {regel.action}
-                <span className="size"> {JSON.stringify(regel.detail)}</span>
-              </td>
-              <td className="size">{regel.actorIp ?? ''}</td>
+      <section className="paneel">
+        <header>
+          <h2>Wat er is gebeurd</h2>
+        </header>
+        <table>
+          <thead>
+            <tr>
+              <th>Wanneer</th>
+              <th>Wie</th>
+              <th>Wat</th>
+              <th>Vanaf</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      {volgende && <button onClick={() => void laden(volgende)}>Meer laden</button>}
+          </thead>
+          <tbody>
+            {regels.map((regel) => (
+              <tr key={regel.id}>
+                <td className="grijs">{opgemaakt.format(new Date(regel.at))}</td>
+                <td>{regel.actor ?? 'systeem'}</td>
+                <td>
+                  {regel.action}
+                  <span className="grijs"> {JSON.stringify(regel.detail)}</span>
+                </td>
+                <td className="grijs">{regel.actorIp ?? ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      {volgende && (
+        <button className="knop" style={{ marginTop: 12 }} onClick={() => void laden(volgende)}>
+          Meer laden
+        </button>
+      )}
     </>
   )
 }

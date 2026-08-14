@@ -60,14 +60,22 @@ export function Bewerken() {
 
   return (
     <>
-      <header className="top">
-        <a className="brand" href="/">
-          Kluis
+      <header className="balk">
+        <a className="merk" href="/" aria-label="Kluis">
+          K
         </a>
-        <span className="spacer" />
-        <a href="/">Terug naar de bestanden</a>
+        <span className="streep">/</span>
+        <span className="kruimel">Bewerken</span>
+        <span className="rek" />
+        <a className="knop klein" href="/">
+          Terug naar de bestanden
+        </a>
       </header>
-      {error && <p className="notice">{error}</p>}
+      {error && (
+        <p className="fout" style={{ margin: 16 }}>
+          {error}
+        </p>
+      )}
       <div id="editor" />
     </>
   )
