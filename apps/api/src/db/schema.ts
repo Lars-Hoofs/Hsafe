@@ -120,7 +120,9 @@ export const appPasswords = pgTable('app_passwords', {
 export const nodes = pgTable('nodes', {
   id: uuid().primaryKey().defaultRandom(),
   parentId: uuid('parent_id'),
-  kind: text().$type<'folder' | 'file'>().notNull(),
+  kind: text().$type<'folder' | 'file' | 'link'>().notNull(),
+  /** Alleen bij soort 'link': waar de snelkoppeling naartoe wijst. */
+  targetId: uuid('target_id'),
   name: text().notNull(),
   ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
   currentVersionId: uuid('current_version_id'),
@@ -208,6 +210,48 @@ export const auditLog = pgTable('audit_log', {
   nodeId: uuid('node_id').references(() => nodes.id, { onDelete: 'set null' }),
   detail: jsonb().notNull().default({}),
 })
+
+export const nodeViews = pgTable(
+  'node_views',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    nodeId: uuid('node_id')
+      .notNull()
+      .references(() => nodes.id, { onDelete: 'cascade' }),
+    openedAt: now(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.nodeId] })],
+)
+
+export const favorites = pgTable(
+  'favorites',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    nodeId: uuid('node_id')
+      .notNull()
+      .references(() => nodes.id, { onDelete: 'cascade' }),
+    createdAt: now(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.nodeId] })],
+)
+
+export const savedSearches = pgTable(
+  'saved_searches',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    filters: jsonb().notNull().default({}),
+    createdAt: now(),
+  },
+  (t) => [unique('saved_searches_user_id_name_key').on(t.userId, t.name)],
+)
 
 export const tags = pgTable(
   'tags',

@@ -54,7 +54,7 @@ export type Tag = { id: string; name: string; color: string; count: number }
 
 export type Entry = {
   id: string
-  kind: 'folder' | 'file'
+  kind: 'folder' | 'file' | 'link'
   name: string
   size: number | null
   mime: string | null
@@ -66,6 +66,8 @@ export type Entry = {
   icon: string | null
   hasFolders: boolean
   hasThumbnail: boolean
+  /** Bij een snelkoppeling: waar hij naartoe wijst. Geeft zelf geen rechten. */
+  target: { id: string; kind: 'folder' | 'file'; name: string } | null
 }
 
 /** Een rij die niet uit een maplijst komt, met alles wat de lijst wel invult. */
@@ -81,6 +83,7 @@ export function alsEntry(deel: Partial<Entry> & Pick<Entry, 'id' | 'kind' | 'nam
     icon: null,
     hasFolders: false,
     hasThumbnail: false,
+    target: null,
     ...deel,
   }
 }

@@ -6,6 +6,7 @@ import {
   IcoonAlleBestanden,
   IcoonDelen,
   IcoonGebruikers,
+  IcoonGeschiedenis,
   IcoonGroep,
   IcoonInstellingen,
   IcoonKluis,
@@ -21,7 +22,14 @@ type Props = {
   user: User
   /** Welk item in de zijbalk oplicht. */
   actief:
-    'bestanden' | 'links' | 'prullenbak' | 'gebruikers' | 'groepen' | 'logboek' | 'instellingen'
+    | 'bestanden'
+    | 'vinden'
+    | 'links'
+    | 'prullenbak'
+    | 'gebruikers'
+    | 'groepen'
+    | 'logboek'
+    | 'instellingen'
   /** Tweede kruimel in de bovenbalk: waar je nu bent. */
   kruimel?: string
   zoekterm?: string
@@ -141,6 +149,10 @@ export function Schil({
             Alle bestanden
           </a>
           {onGaNaar && <Boom id="root" actief={huidigeMap ?? ''} onKies={onGaNaar} />}
+          <a className={`item${actief === 'vinden' ? ' actief' : ''}`} href="/recent">
+            <IcoonGeschiedenis size={17} />
+            Recent en favorieten
+          </a>
           <a className={`item${actief === 'links' ? ' actief' : ''}`} href="/links">
             <IcoonDelen size={17} />
             Gedeeld

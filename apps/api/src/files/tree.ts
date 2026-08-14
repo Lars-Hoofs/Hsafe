@@ -9,7 +9,7 @@ export type NodeRow = typeof nodes.$inferSelect
 
 export type Listing = {
   id: string
-  kind: 'folder' | 'file'
+  kind: 'folder' | 'file' | 'link'
   name: string
   size: number | null
   mime: string | null
@@ -25,6 +25,11 @@ export type Listing = {
   hasFolders: boolean
   /** Of er een voorbeeldplaatje klaarstaat, zodat het raster geen 404's ophaalt. */
   hasThumbnail: boolean
+  /**
+   * Bij een snelkoppeling: waar hij naartoe wijst. De snelkoppeling geeft geen
+   * rechten; of je er mag komen blijkt pas als je hem volgt.
+   */
+  target: { id: string; kind: 'folder' | 'file'; name: string } | null
 }
 
 const RANK = sql`CASE level WHEN 'manager' THEN 3 WHEN 'editor' THEN 2 ELSE 1 END`
@@ -46,7 +51,7 @@ export async function listChildren(
 ): Promise<Listing[]> {
   const rows = await db.execute<{
     id: string
-    kind: 'folder' | 'file'
+    kind: 'folder' | 'file' | 'link'
     name: string
     size: string | null
     mime: string | null
@@ -59,6 +64,9 @@ export async function listChildren(
     icon: string | null
     has_folders: boolean
     has_thumbnail: boolean
+    target_id: string | null
+    target_kind: 'folder' | 'file' | null
+    target_name: string | null
   }>(sql`
     WITH RECURSIVE subject AS (
       SELECT 'user'::text AS kind, ${actor.id}::uuid AS id
@@ -101,12 +109,14 @@ export async function listChildren(
            n.color, n.icon,
            EXISTS (SELECT 1 FROM nodes m
                     WHERE m.parent_id = n.id AND m.kind = 'folder' AND m.deleted_at IS NULL)
-             AS has_folders
+             AS has_folders,
+           doel.id AS target_id, doel.kind AS target_kind, doel.name AS target_name
       FROM nodes n
       LEFT JOIN file_versions v ON v.id = n.current_version_id
       LEFT JOIN own ON own.node_id = n.id
       LEFT JOIN reachable r ON r.id = n.id
       LEFT JOIN users eigenaar ON eigenaar.id = n.owner_id
+      LEFT JOIN nodes doel ON doel.id = n.target_id AND doel.deleted_at IS NULL
      WHERE n.parent_id = ${parentId}
        AND n.deleted_at IS NULL
      ORDER BY n.kind DESC, n.name
@@ -128,6 +138,10 @@ export async function listChildren(
       icon: row.icon,
       hasFolders: row.has_folders,
       hasThumbnail: row.has_thumbnail,
+      target:
+        row.target_id && row.target_kind && row.target_name
+          ? { id: row.target_id, kind: row.target_kind, name: row.target_name }
+          : null,
     }))
 }
 

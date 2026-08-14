@@ -19,8 +19,10 @@ import {
 import { Detail } from '../components/Detail.js'
 import { Dialog } from '../components/Dialog.js'
 import { Kolomweergave } from '../components/Kolomweergave.js'
+import { Kruimels } from '../components/Kruimels.js'
 import { Labels } from '../components/Labels.js'
 import { Mapkiezer } from '../components/Mapkiezer.js'
+import { Palet } from '../components/Palet.js'
 import { Raster } from '../components/Raster.js'
 import { Schil } from '../components/Schil.js'
 import { useSelectie } from '../components/selectie.js'
@@ -28,6 +30,7 @@ import { Sleepkader } from '../components/Sleepkader.js'
 import { Uiterlijk } from '../components/Uiterlijk.js'
 import { sorteer, useWeergave, KOLOMMEN, type Kolom } from '../components/weergave.js'
 import { Weergavebalk } from '../components/Weergavebalk.js'
+import { alsQuery, Fragment, Zoekfilters, type Filters } from '../components/Zoekfilters.js'
 import {
   DuoBestand,
   DuoDelen,
@@ -42,6 +45,8 @@ import {
   IcoonMap,
   IcoonNieuweMap,
   IcoonPijlRechts,
+  IcoonSnelkoppeling,
+  IcoonSter,
   IcoonUpload,
 } from '../components/Icons.js'
 import { Delen } from './Delen.js'
@@ -58,6 +63,7 @@ type Dialoog =
   | { soort: 'patroon' }
   | { soort: 'labels' }
   | { soort: 'uiterlijk'; entry: Entry }
+  | { soort: 'snelkoppeling' }
   | null
 
 /** /f/<id> in de adresbalk, en alles anders betekent de hoofdmap. */
@@ -80,6 +86,10 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
   const [bandWeg, setBandWeg] = useState(() => localStorage.getItem(BAND_WEG) === 'ja')
   const [melding, setMelding] = useState<string | null>(null)
   const [detail, setDetail] = useState<Entry | null>(null)
+  const [filters, setFilters] = useState<Filters>({})
+  const [palet, setPalet] = useState(false)
+  const [gepind, setGepind] = useState<Set<string>>(new Set())
+  const [cursor, setCursor] = useState(0)
   const bestandKiezer = useRef<HTMLInputElement>(null)
   const mapKiezer = useRef<HTMLInputElement>(null)
   const tabelRef = useRef<HTMLElement>(null)
@@ -120,12 +130,32 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
     }
     const timer = setTimeout(() => {
       void api
-        .get<{ results: SearchResult[] }>(`/api/search?q=${encodeURIComponent(zoekterm.trim())}`)
+        .get<{ results: SearchResult[] }>(`/api/search?${alsQuery(zoekterm.trim(), filters)}`)
         .then((antwoord) => setTreffers(antwoord.results))
         .catch(() => setTreffers([]))
     }, 250)
     return () => clearTimeout(timer)
-  }, [zoekterm])
+  }, [zoekterm, filters])
+
+  // Welke items deze gebruiker heeft vastgezet, om de ster te kunnen vullen.
+  useEffect(() => {
+    void api
+      .get<{ results: { id: string }[] }>('/api/favorites')
+      .then((antwoord) => setGepind(new Set(antwoord.results.map((item) => item.id))))
+      .catch(() => setGepind(new Set()))
+  }, [])
+
+  // Cmd+K opent het palet, waar je ook staat.
+  useEffect(() => {
+    const luister = (event: KeyboardEvent) => {
+      if (event.key === 'k' && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault()
+        setPalet(true)
+      }
+    }
+    addEventListener('keydown', luister)
+    return () => removeEventListener('keydown', luister)
+  }, [])
 
   const mag = (niveau: 'editor' | 'manager') =>
     folder?.node.level === 'manager' || (niveau === 'editor' && folder?.node.level === 'editor')
@@ -164,6 +194,18 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
   }
 
   async function openen(entry: Entry) {
+    // Een snelkoppeling volgen is gewone navigatie: of je er mag komen wordt
+    // opnieuw getoetst, de wegwijzer zelf geeft niets.
+    if (entry.kind === 'link') {
+      if (!entry.target) {
+        setFout('Deze snelkoppeling wijst naar iets wat er niet meer is.')
+        return
+      }
+      setZoekterm('')
+      if (entry.target.kind === 'folder') setFolderId(entry.target.id)
+      else location.href = `/f/${folderId}`
+      return
+    }
     if (entry.kind === 'folder') {
       setZoekterm('')
       setFolderId(entry.id)
@@ -337,11 +379,59 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
     }
   }
 
+  /** Vastzetten of losmaken; de ster in de lijst schakelt tussen die twee. */
+  async function pin(entry: Entry) {
+    const stond = gepind.has(entry.id)
+    const nieuw = new Set(gepind)
+    if (stond) nieuw.delete(entry.id)
+    else nieuw.add(entry.id)
+    setGepind(nieuw)
+
+    try {
+      if (stond) await api.del(`/api/favorites/${entry.id}`)
+      else await api.put(`/api/favorites/${entry.id}`)
+    } catch (probleem) {
+      setGepind(gepind)
+      setFout(probleem instanceof ApiError ? probleem.message : 'Vastzetten mislukt')
+    }
+  }
+
   function verwijderSelectie() {
     if (confirm(`${gekozen.size} items naar de prullenbak?`)) {
       void bulk('/api/bulk/trash', {}, 'naar de prullenbak')
     }
   }
+
+  // Pijltjes lopen door de lijst, Enter opent, Backspace gaat een niveau
+  // omhoog. Niet terwijl je in een veld typt of er een venster openstaat.
+  useEffect(() => {
+    const luister = (event: KeyboardEvent) => {
+      const doel = event.target as HTMLElement | null
+      if (doel?.tagName === 'INPUT' || doel?.tagName === 'TEXTAREA') return
+      if (document.querySelector('dialog[open]')) return
+
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault()
+        setCursor((i) => {
+          const volgende = Math.min(Math.max(i + (event.key === 'ArrowDown' ? 1 : -1), 0), rijen.length - 1)
+          document
+            .querySelector(`tr[data-id="${rijen[volgende]?.id}"]`)
+            ?.scrollIntoView({ block: 'nearest' })
+          return volgende
+        })
+      }
+      if (event.key === 'Enter' && rijen[cursor]) {
+        event.preventDefault()
+        void openen(rijen[cursor])
+      }
+      if (event.key === 'Backspace' && folder?.node.parentId) {
+        event.preventDefault()
+        setFolderId(folder.node.parentId)
+      }
+    }
+    addEventListener('keydown', luister)
+    return () => removeEventListener('keydown', luister)
+  })
 
   const gekozenRijen = rijen.filter((rij) => gekozen.has(rij.id))
   const gezetteLabels = new Set(gekozenRijen.flatMap((rij) => rij.tags.map((tag) => tag.id)))
@@ -459,14 +549,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
         </div>
       ) : (
         <>
-          <nav className="pad">
-            {folder?.path.map((deel, index) => (
-              <span key={deel.id}>
-                {index > 0 && <span className="scheiding">/</span>}
-                <button onClick={() => setFolderId(deel.id)}>{deel.name || 'Hoofdmap'}</button>
-              </span>
-            ))}
-          </nav>
+          <Kruimels pad={folder?.path ?? []} onGaNaar={setFolderId} />
 
           <div className="paginakop">
             <div>
@@ -495,6 +578,16 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
             )}
           </div>
         </>
+      )}
+
+      {treffers && (
+        <Zoekfilters
+          filters={filters}
+          zet={setFilters}
+          term={zoekterm.trim()}
+          huidigeMap={folder?.node.id ?? 'root'}
+          mapnaam={huidigeNaam}
+        />
       )}
 
       <input
@@ -715,7 +808,12 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
                   <tr
                     key={entry.id}
                     data-id={entry.id}
-                    className={gekozen.has(entry.id) ? 'gekozen' : undefined}
+                    className={[
+                      gekozen.has(entry.id) ? 'gekozen' : '',
+                      index === cursor ? 'onder-cursor' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
                   >
                     <td className="vink">
                       <input
@@ -732,12 +830,28 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
                           <span className={`teken${entry.color ? ` ${entry.color}` : ''}`}>
                             {entry.icon}
                           </span>
+                        ) : entry.kind === 'link' ? (
+                          <IcoonSnelkoppeling size={17} className={entry.color ?? undefined} />
                         ) : entry.kind === 'folder' ? (
                           <IcoonMap size={17} className={entry.color ?? undefined} />
                         ) : (
                           <IcoonBestand size={17} />
                         )}
                         {entry.name}
+                        {entry.target && (
+                          <span className="merkje-grijs">naar {entry.target.name}</span>
+                        )}
+                      </button>
+                      {treffers?.[index]?.fragment && (
+                        <Fragment tekst={treffers[index]!.fragment!} />
+                      )}
+                      <button
+                        className={`ster${gepind.has(entry.id) ? ' aan' : ''}`}
+                        aria-label={gepind.has(entry.id) ? 'Losmaken' : 'Vastzetten'}
+                        aria-pressed={gepind.has(entry.id)}
+                        onClick={() => void pin(entry)}
+                      >
+                        <IcoonSter size={14} gevuld={gepind.has(entry.id)} />
                       </button>
                     </td>
                     {zichtbareKolommen.map((kolom) => (
@@ -746,6 +860,19 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
                       </td>
                     ))}
                     <td className="gereedschap">
+                      {treffers && treffers[index]?.parentId && (
+                        <button
+                          className="tekstknop"
+                          onClick={() => {
+                            const doel = treffers[index]!.parentId!
+                            setZoekterm('')
+                            setFolderId(doel)
+                            setCursor(0)
+                          }}
+                        >
+                          Naar de map
+                        </button>
+                      )}
                       <button className="tekstknop" onClick={() => setDetail(entry)}>
                         Details
                       </button>
@@ -906,6 +1033,47 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
             ids={[...gekozen]}
             alGezet={gezetteLabels}
             onKlaar={() => void laden(folderId)}
+          />
+        </Dialog>
+      )}
+
+      {palet && (
+        <Palet
+          acties={[
+            { naam: 'Nieuwe map', hint: 'in deze map', doe: nieuweMap },
+            {
+              naam: 'Bestanden uploaden',
+              hint: 'in deze map',
+              doe: () => bestandKiezer.current?.click(),
+            },
+            {
+              naam: 'Snelkoppeling maken',
+              hint: 'wegwijzer naar elders',
+              doe: () => setDialoog({ soort: 'snelkoppeling' }),
+            },
+            { naam: 'Recent en favorieten', hint: 'pagina', doe: () => (location.href = '/recent') },
+            { naam: 'Prullenbak', hint: 'pagina', doe: () => (location.href = '/prullenbak') },
+            { naam: 'Gedeelde links', hint: 'pagina', doe: () => (location.href = '/links') },
+          ]}
+          onGaNaar={(treffer) => {
+            setZoekterm('')
+            setFolderId(treffer.kind === 'folder' ? treffer.id : (treffer.parentId ?? 'root'))
+          }}
+          onSluit={() => setPalet(false)}
+        />
+      )}
+
+      {dialoog?.soort === 'snelkoppeling' && (
+        <Dialog title="Snelkoppeling maken" onClose={() => setDialoog(null)}>
+          <Mapkiezer
+            begin="root"
+            verboden={new Set()}
+            actie="Wegwijzer hierheen"
+            onKies={(targetId) =>
+              void probeer(() =>
+                api.post(`/api/nodes/${folderId}/links`, { targetId }),
+              ).then(() => setDialoog(null))
+            }
           />
         </Dialog>
       )}

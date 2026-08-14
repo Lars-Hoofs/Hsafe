@@ -44,20 +44,20 @@ draaiende stack werkt, niet alleen tegen een test met verzonnen data.
 
 ## Batch 3 - Navigeren en terugvinden
 
-- [ ] 29. Recent geopend
-- [ ] 30. Recent gewijzigd door anderen
-- [ ] 31. Favorieten vastpinnen in de zijbalk
-- [ ] 32. Snelkoppeling naar een map elders, zonder te kopieren
-- [ ] 33. Kruimelpad waarin elk stuk uitklapt naar de mappen ernaast
-- [ ] 34. Terug en vooruit die de mapgeschiedenis volgen
-- [ ] 35. Commandopalet op Cmd+K
-- [ ] 36. Zoeken beperken tot de huidige map
-- [ ] 37. Zoekfilters op type, grootte, datum, eigenaar, gedeeld
-- [ ] 38. Opgeslagen zoekopdracht als slimme map
-- [ ] 39. Gevonden zin oplichten in de preview
-- [ ] 40. Tags aan bestanden hangen en erop filteren
-- [ ] 41. Toetsenbordnavigatie in de lijst
-- [ ] 42. Vanuit een zoekresultaat naar de map springen, regel opgelicht
+- [x] 29. Recent geopend
+- [x] 30. Recent gewijzigd door anderen
+- [x] 31. Favorieten vastpinnen in de zijbalk
+- [x] 32. Snelkoppeling naar een map elders, zonder te kopieren
+- [x] 33. Kruimelpad waarin elk stuk uitklapt naar de mappen ernaast
+- [x] 34. Terug en vooruit die de mapgeschiedenis volgen
+- [x] 35. Commandopalet op Cmd+K
+- [x] 36. Zoeken beperken tot de huidige map
+- [x] 37. Zoekfilters op type, grootte, datum, eigenaar, gedeeld
+- [x] 38. Opgeslagen zoekopdracht als slimme map
+- [x] 39. Gevonden zin oplichten in de preview
+- [x] 40. Tags aan bestanden hangen en erop filteren
+- [x] 41. Toetsenbordnavigatie in de lijst
+- [x] 42. Vanuit een zoekresultaat naar de map springen, regel opgelicht
 
 ## Batch 4 - Binnenhalen
 

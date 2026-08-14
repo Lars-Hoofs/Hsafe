@@ -15,6 +15,7 @@ import {
   subtreeSize,
   trash,
 } from '../files/tree.js'
+import { noteerBezoek } from './terugvinden.js'
 import { badRequest, forbidden } from '../http/errors.js'
 import { defineRoute, type Route } from '../http/route.js'
 
@@ -51,6 +52,9 @@ const browse = defineRoute({
     const [path, children] = await Promise.all([
       pathTo(app.db, extra.node.id),
       listChildren(app.db, extra.user, extra.node.id, extra.level),
+      // Alleen mappen waar je echt recht op hebt; een doorgangsmap is geen
+      // plek waar je geweest bent, die liep je alleen doorheen.
+      extra.level === null ? undefined : noteerBezoek(app.db, extra.user.id, extra.node.id),
     ])
 
     return {

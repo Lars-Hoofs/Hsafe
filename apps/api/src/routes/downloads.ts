@@ -9,6 +9,7 @@ import { signBundle, signDownload, verifyBundle, verifyDownload } from '../files
 import type { Storage } from '../storage/storage.js'
 import { badRequest, notFound } from '../http/errors.js'
 import { defineRoute, type Route } from '../http/route.js'
+import { noteerBezoek } from './terugvinden.js'
 
 const nodeId = z.union([z.literal('root'), z.guid()])
 
@@ -50,6 +51,7 @@ const downloadUrl = defineRoute({
       nodeId: extra.node.id,
       detail: { versionId: version.id, inline },
     })
+    await noteerBezoek(app.db, extra.user.id, extra.node.id)
 
     return { url: `${app.config.FILES_ORIGIN}/d/${token}`, expiresInSeconds: 300 }
   },

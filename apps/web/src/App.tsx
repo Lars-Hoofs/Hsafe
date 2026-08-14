@@ -11,6 +11,7 @@ import { Prullenbak } from './pages/Prullenbak.js'
 import { Setup } from './pages/Setup.js'
 import { Tokenformulier } from './pages/Tokenformulier.js'
 import { Tweefactorplicht } from './pages/Tweefactorplicht.js'
+import { Vinden } from './pages/Vinden.js'
 
 type Stand =
   | { fase: 'laden' }
@@ -61,6 +62,8 @@ export function App() {
       if (pad.startsWith('/beheer') && stand.user.isAdmin) return <Beheer user={stand.user} />
       if (pad.startsWith('/prullenbak')) return <Prullenbak user={stand.user} />
       if (pad.startsWith('/links')) return <Links user={stand.user} />
+      if (pad.startsWith('/recent')) return <Vinden user={stand.user} begin="recent" />
+      if (pad.startsWith('/favorieten')) return <Vinden user={stand.user} begin="favorieten" />
       if (pad.startsWith('/bewerken/')) return <Bewerken />
       if (pad.startsWith('/instellingen')) return <Instellingen user={stand.user} />
       return <Browser user={stand.user} onLoggedOut={() => setStand({ fase: 'login' })} />

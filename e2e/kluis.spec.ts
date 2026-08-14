@@ -191,6 +191,57 @@ test('van weergave wisselen en een map een kleur geven', async ({ page }) => {
   await expect(page.locator('.kolom')).toHaveCount(1)
 })
 
+test('terugvinden: palet, favoriet, snelkoppeling en zoekfilter', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('E-mailadres').fill(BEHEERDER)
+  await page.getByLabel('Wachtwoord').fill(WACHTWOORD)
+  await page.getByRole('button', { name: 'Aanmelden' }).click()
+
+  page.once('dialog', (dialoog) => void dialoog.accept('Vinden'))
+  await page.getByRole('button', { name: 'Nieuwe map' }).click()
+  page.once('dialog', (dialoog) => void dialoog.accept('Elders'))
+  await page.getByRole('button', { name: 'Nieuwe map' }).click()
+
+  const tabel = page.getByRole('table')
+  await tabel.getByRole('button', { name: 'Vinden', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Bestanden', exact: true }).click()
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({
+      name: 'contract.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Dit contract loopt tot december van volgend jaar.'),
+    })
+  await expect(tabel.getByRole('button', { name: 'contract.txt' })).toBeVisible()
+
+  // Een snelkoppeling naar de andere map, met zijn verwijzing erbij.
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.getByPlaceholder('Zoek een bestand of map').fill('Snelkoppeling')
+  await page.getByRole('button', { name: /Snelkoppeling maken/ }).click()
+  const kiezer = page.getByRole('dialog')
+  await kiezer.getByRole('button', { name: 'Elders' }).click()
+  await kiezer.getByRole('button', { name: 'Wegwijzer hierheen' }).click()
+  await expect(tabel.getByText('naar Elders')).toBeVisible()
+
+  // Vastzetten, en dan terugzien op de pagina met favorieten.
+  await tabel.getByRole('row', { name: /contract\.txt/ }).getByLabel('Vastzetten').click()
+  await page.getByRole('link', { name: 'Recent en favorieten' }).click()
+  await page.getByRole('button', { name: 'Favorieten' }).click()
+  await expect(page.getByRole('link', { name: 'contract.txt' })).toBeVisible()
+
+  // Zoeken op inhoud licht de gevonden zin op, en het filter perkt hem in.
+  await page.getByRole('link', { name: 'Alle bestanden' }).click()
+  await expect(async () => {
+    await page.getByPlaceholder('Zoeken').fill('december')
+    await expect(page.locator('.fragment mark')).toHaveText('december')
+  }).toPass({ timeout: 30_000 })
+
+  await page.getByLabel('Soort').selectOption('folder')
+  await expect(page.getByText('Niets gevonden.')).toBeVisible()
+})
+
 test('beheer toont gebruikers en de audit log', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('E-mailadres').fill(BEHEERDER)

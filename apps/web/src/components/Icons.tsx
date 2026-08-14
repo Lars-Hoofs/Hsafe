@@ -142,6 +142,19 @@ export const IcoonChevronOnder = (p: P) => (
   </Icoon>
 )
 
+export const IcoonSter = (p: P & { gevuld?: boolean }) => (
+  <Icoon {...p} fill={p.gevuld ? 'currentColor' : 'none'}>
+    <path d="m12 4.5 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z" />
+  </Icoon>
+)
+
+export const IcoonSnelkoppeling = (p: P) => (
+  <Icoon {...p}>
+    <path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h7A1.5 1.5 0 0 1 19 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 3 17.5z" />
+    <path d="M9 15.5 14 11M14 11h-3M14 11v3" />
+  </Icoon>
+)
+
 export const IcoonChevronRechts = (p: P) => (
   <Icoon {...p}>
     <path d="m9.5 6.5 5 5.5-5 5.5" />

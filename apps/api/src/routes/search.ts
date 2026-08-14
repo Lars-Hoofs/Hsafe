@@ -34,12 +34,24 @@ const search = defineRoute({
   query: z.object({
     q: z.string().min(2).max(200),
     limit: z.coerce.number().int().min(1).max(100).default(30),
+    /** Alleen binnen deze map en alles eronder. */
+    in: z.guid().optional(),
+    soort: z.enum(['folder', 'file', 'afbeelding', 'document', 'video', 'audio']).optional(),
+    minBytes: z.coerce.number().int().min(0).optional(),
+    maxBytes: z.coerce.number().int().min(0).optional(),
+    /** Gewijzigd op of na deze dag, en op of voor die andere. */
+    van: z.iso.date().optional(),
+    tot: z.iso.date().optional(),
+    eigenaar: z.guid().optional(),
+    gedeeld: z.enum(['ja', 'nee']).optional(),
+    label: z.guid().optional(),
   }),
   async handler({ input, extra, app }) {
     const term = input.query.q.trim()
     if (!term) throw badRequest('empty_query', 'Geef iets om op te zoeken')
 
     const patroon = `%${term.replace(/[%_\\]/g, (teken) => `\\${teken}`)}%`
+    const filters = extraFilters(input.query, extra.user.id)
 
     const zichtbaar = extra.user.isAdmin
       ? sql`SELECT id FROM nodes`
@@ -73,6 +85,7 @@ const search = defineRoute({
         LEFT JOIN file_versions v ON v.id = n.current_version_id
        WHERE n.deleted_at IS NULL
          AND (n.name ILIKE ${patroon} OR v.search @@ websearch_to_tsquery('dutch', ${term}))
+         ${filters}
        ORDER BY (n.name ILIKE ${patroon}) DESC, n.updated_at DESC
        LIMIT ${input.query.limit}
     `)
@@ -97,6 +110,84 @@ const search = defineRoute({
     }
   },
 })
+
+/** Welke mime-types bij welke grove soort horen, voor het filter. */
+const SOORTEN: Record<string, string[]> = {
+  afbeelding: ['image/'],
+  video: ['video/'],
+  audio: ['audio/'],
+  document: [
+    'application/pdf',
+    'text/',
+    'application/vnd.openxmlformats',
+    'application/vnd.oasis',
+    'application/msword',
+    'application/vnd.ms-',
+  ],
+}
+
+type Filters = {
+  in?: string
+  soort?: string
+  minBytes?: number
+  maxBytes?: number
+  van?: string
+  tot?: string
+  eigenaar?: string
+  gedeeld?: 'ja' | 'nee'
+  label?: string
+}
+
+/**
+ * De filters als een reeks AND-condities. Ze staan los van de zichtbaarheid:
+ * een filter kan alleen wegnemen wat je al mocht zien, nooit iets toevoegen.
+ */
+function extraFilters(f: Filters, userId: string) {
+  const delen = []
+
+  if (f.in) {
+    delen.push(sql`AND n.id IN (
+      WITH RECURSIVE onder AS (
+        SELECT id FROM nodes WHERE id = ${f.in}
+        UNION ALL
+        SELECT k.id FROM nodes k JOIN onder o ON k.parent_id = o.id
+      ) SELECT id FROM onder
+    )`)
+  }
+
+  if (f.soort === 'folder' || f.soort === 'file') {
+    delen.push(sql`AND n.kind = ${f.soort}`)
+  } else if (f.soort) {
+    const prefixen = SOORTEN[f.soort] ?? []
+    delen.push(sql`AND (${sql.join(
+      prefixen.map((prefix) => sql`v.mime LIKE ${prefix + '%'}`),
+      sql` OR `,
+    )})`)
+  }
+
+  if (f.minBytes !== undefined) delen.push(sql`AND v.size >= ${f.minBytes}`)
+  if (f.maxBytes !== undefined) delen.push(sql`AND v.size <= ${f.maxBytes}`)
+  if (f.van) delen.push(sql`AND n.updated_at >= ${f.van}::date`)
+  // Tot en met die dag, dus tot het begin van de volgende.
+  if (f.tot) delen.push(sql`AND n.updated_at < (${f.tot}::date + 1)`)
+  if (f.eigenaar) delen.push(sql`AND n.owner_id = ${f.eigenaar}`)
+
+  if (f.gedeeld) {
+    const bestaat = sql`EXISTS (
+      SELECT 1 FROM share_links s WHERE s.node_id = n.id AND s.revoked_at IS NULL
+    )`
+    delen.push(f.gedeeld === 'ja' ? sql`AND ${bestaat}` : sql`AND NOT ${bestaat}`)
+  }
+
+  if (f.label) {
+    delen.push(sql`AND EXISTS (
+      SELECT 1 FROM node_tags nt JOIN tags t ON t.id = nt.tag_id
+       WHERE nt.node_id = n.id AND nt.tag_id = ${f.label} AND t.owner_id = ${userId}
+    )`)
+  }
+
+  return delen.length ? sql.join(delen, sql` `) : sql``
+}
 
 /** Het pad van elk gevonden item, in een query in plaats van een per regel. */
 async function padenVoor(db: Db, ids: string[]): Promise<Map<string, string>> {

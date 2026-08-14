@@ -23,6 +23,7 @@ import { bulkRoutes } from './routes/bulk.js'
 import { downloadRoute, downloadUrlRoute, zipRoute, zipUrlRoute } from './routes/downloads.js'
 import { nodeRoutes } from './routes/nodes.js'
 import { tagRoutes } from './routes/tags.js'
+import { terugvindenRoutes } from './routes/terugvinden.js'
 import { featuresRoute, officeCallbackRoute, officeRoutes } from './routes/office.js'
 import { oidcRoutes } from './routes/oidc.js'
 import { LocalStorage, type Storage } from './storage/storage.js'
@@ -95,6 +96,7 @@ export async function buildApp(
     ...versionRoutes,
     ...shareRoutes,
     ...searchRoutes,
+    ...terugvindenRoutes,
     thumbnailRoute(storage),
     ...trashRoutes,
     purgeRoute(storage),
