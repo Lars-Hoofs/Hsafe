@@ -23,8 +23,13 @@ type Dialoog =
   | { soort: 'voorbeeld'; entry: Entry; url: string }
   | null
 
+/** /f/<id> in de adresbalk, en alles anders betekent de hoofdmap. */
+function mapUitPad(): string {
+  return /^\/f\/(.+)$/.exec(location.pathname)?.[1] ?? 'root'
+}
+
 export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => void }) {
-  const [folderId, setFolderId] = useState(() => location.pathname.replace(/^\/f\//, '') || 'root')
+  const [folderId, setFolderId] = useState(mapUitPad)
   const [folder, setFolder] = useState<Folder | null>(null)
   const [zoekterm, setZoekterm] = useState('')
   const [treffers, setTreffers] = useState<SearchResult[] | null>(null)
@@ -51,7 +56,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
   }, [folderId, laden])
 
   useEffect(() => {
-    const terug = () => setFolderId(location.pathname.replace(/^\/f\//, '') || 'root')
+    const terug = () => setFolderId(mapUitPad())
     addEventListener('popstate', terug)
     return () => removeEventListener('popstate', terug)
   }, [])
@@ -237,7 +242,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
         <span className="spacer" />
         <a href="/prullenbak">Prullenbak</a>
         {user.isAdmin && <a href="/beheer">Beheer</a>}
-        <a href="/instellingen">{user.displayName}</a>
+        <a href="/instellingen">Instellingen</a>
         <button
           className="link"
           onClick={() => void api.post('/api/auth/logout').then(onLoggedOut)}

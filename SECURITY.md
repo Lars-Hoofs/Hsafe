@@ -67,11 +67,50 @@ origin hebben.
 
 ### Authenticatie
 
-- Wachtwoorden met Argon2id.
-- Sessies als httpOnly, Secure, SameSite cookie; server-side in te trekken.
-- Rate limiting en account lockout op inloggen, tweefactor en
-  deellink-wachtwoorden.
-- TOTP-tweefactor met recovery codes; de beheerder kan het afdwingen.
+- Wachtwoorden met Argon2id (19 MiB, 2 iteraties, 1 thread).
+- Sessies als httpOnly, Secure, SameSite cookie; het token staat gehasht in de
+  database en is server-side in te trekken.
+- Rate limiting per ip en accountblokkade na tien mislukte pogingen, ook op
+  tweefactor en deellink-wachtwoorden.
+- TOTP-tweefactor met tien eenmalige herstelcodes. Met `REQUIRE_TOTP=true`
+  weigert de api elke route behalve het instellen zelf, tot het is ingesteld;
+  dat wordt in de routelaag afgedwongen en niet in de frontend.
+- Inloggen met tweefactor levert geen sessie op maar een ondertekende uitdaging
+  van vijf minuten. Pas de tweede stap maakt de sessie.
+- Wachtwoord vergeten antwoordt altijd hetzelfde, of het adres bestaat of niet.
+
+### Deellinks
+
+Het token is 32 random bytes, staat alleen gehasht in de database en is niet
+afgeleid van het bestands-id. Een link kan een wachtwoord, een vervaldatum en
+een downloadlimiet hebben; die limiet wordt geteld met een voorwaardelijke
+UPDATE, zodat twee gelijktijdige verzoeken er samen niet overheen gaan. Een
+gedeelde map geeft toegang tot alles eronder en tot niets erbuiten.
+
+Alles wat "deze link doet het niet" betekent geeft 404: verkeerd token,
+ingetrokken, verlopen, limiet bereikt. Het antwoord verraadt dus niet hoe dicht
+iemand erbij zat.
+
+### Virusscan
+
+Optioneel, via ClamAV in een apart compose-profiel. Uploads worden asynchroon
+gescand. Kan de scanner niet bereikt worden, dan is de uitslag "onbekend" en
+niet "schoon": een bestand dat niet gescand is hoort niet als schoon geboekt te
+worden. Een besmette versie wordt niet geindexeerd, krijgt geen
+voorbeeldplaatje en is niet te downloaden.
+
+### Zoeken
+
+Zoekresultaten worden in de database gefilterd op wat de zoeker mag zien, niet
+achteraf. Wie geen recht heeft op een document, krijgt er ook geen fragment
+van te zien; dat fragment zou de inhoud verraden die de rechten juist
+afschermen.
+
+### Voorbeeldplaatjes
+
+Thumbnails worden door de worker opnieuw gecodeerd naar webp. Wat de browser
+inline te zien krijgt is dus ons eigen plaatje en niet de bytes van de
+uploader, en mag daarom wel van de app-origin komen.
 
 ### Overig
 

@@ -1,9 +1,13 @@
 # Kluis
 
-Self-hosted bestandsplatform voor een organisatie. Mappen, rechten per map,
-deellinks, versies en een prullenbak. Een installatie bedient een organisatie:
-geen tenants, geen organisatie-scoping, geen subdomein-routing. Wie een tweede
-organisatie wil, draait een tweede installatie.
+Self-hosted bestandsplatform voor een organisatie. Mappen met rechten per map,
+resumable uploads, versiegeschiedenis, prullenbak, deellinks met wachtwoord en
+vervaldatum, zoeken door namen en door de inhoud van documenten, voorbeelden
+van afbeeldingen en pdf's, tweefactor en een audit log.
+
+Een installatie bedient een organisatie: geen tenants, geen
+organisatie-scoping, geen subdomein-routing. Wie een tweede organisatie wil,
+draait een tweede installatie.
 
 Kluis is klein met opzet. Het doel is een platform dat je in een middag kunt
 lezen en waarvan je het rechtenmodel kunt uitleggen zonder diagram.
@@ -59,9 +63,16 @@ pnpm --filter @kluis/web dev
 Verificatie voor het committen:
 
 ```sh
-pnpm verify        # typecheck, lint, unit- en integratietests, build, stub-scan
-pnpm verify:full   # bovenstaande plus Playwright en de Docker-smoketest
+pnpm verify        # typecheck, lint, 123 tests, build, stub-scan
+pnpm verify:full   # bovenstaande, plus drie keer de hele stack in Docker:
+                   #   scripts/smoke.sh                 de weg van setup tot download
+                   #   scripts/e2e.sh                   Playwright door de browser
+                   #   scripts/backup-restore-test.sh   backup, alles wissen, terugzetten
 ```
+
+De drie scripts bouwen elk een verse stack en ruimen zichzelf op. Ze draaien
+tegen Caddy met beide origins, dus ook de reverse proxy en de worker worden
+getest.
 
 ## Documentatie
 

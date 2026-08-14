@@ -1,0 +1,128 @@
+import { expect, test } from '@playwright/test'
+
+/**
+ * Loopt de weg door die een organisatie op de eerste dag aflegt: beheerder
+ * aanmaken, inloggen, een map maken, een bestand uploaden, het terugvinden via
+ * zoeken, het delen, en de link openen als bezoeker zonder account.
+ *
+ * Draait tegen de echte stack achter Caddy, niet tegen een dev-server; zie
+ * scripts/e2e.sh.
+ */
+
+const WACHTWOORD = 'e2e wachtwoord 2026'
+const BEHEERDER = 'beheer@example.org'
+
+test.describe.configure({ mode: 'serial' })
+
+test('eerste beheerder aanmaken en aanmelden', async ({ page }) => {
+  await page.goto('/')
+
+  await expect(page.getByRole('heading', { name: 'Eerste beheerder' })).toBeVisible()
+  await page.getByLabel('Naam').fill('Beheer')
+  await page.getByLabel('E-mailadres').fill(BEHEERDER)
+  await page.getByLabel('Wachtwoord, minstens twaalf tekens').fill(WACHTWOORD)
+  await page.getByRole('button', { name: 'Aanmaken' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Kluis' })).toBeVisible()
+  await page.getByLabel('E-mailadres').fill(BEHEERDER)
+  await page.getByLabel('Wachtwoord').fill(WACHTWOORD)
+  await page.getByRole('button', { name: 'Aanmelden' }).click()
+
+  await expect(page.getByRole('button', { name: 'Nieuwe map' })).toBeVisible()
+})
+
+test('map maken, bestand uploaden, zoeken en delen', async ({ page, context }) => {
+  await page.goto('/')
+  await page.getByLabel('E-mailadres').fill(BEHEERDER)
+  await page.getByLabel('Wachtwoord').fill(WACHTWOORD)
+  await page.getByRole('button', { name: 'Aanmelden' }).click()
+
+  page.once('dialog', (dialoog) => void dialoog.accept('Projecten'))
+  await page.getByRole('button', { name: 'Nieuwe map' }).click()
+  await expect(page.getByRole('button', { name: 'Projecten/' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Projecten/' }).click()
+  await expect(page.getByText('Deze map is leeg.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Bestanden', exact: true }).click()
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({
+      name: 'notulen.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('De vergadering besprak de begroting voor volgend jaar.'),
+    })
+  await expect(page.getByRole('button', { name: 'notulen.txt' })).toBeVisible()
+
+  // Zoeken op de inhoud werkt pas als de worker het bestand heeft geindexeerd.
+  await expect(async () => {
+    await page.getByPlaceholder('Zoek op naam of inhoud').fill('begroting')
+    await expect(page.getByText('resultaten voor begroting')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'notulen.txt' })).toBeVisible()
+  }).toPass({ timeout: 30_000 })
+
+  await page.getByPlaceholder('Zoek op naam of inhoud').fill('')
+
+  await page
+    .getByRole('row', { name: /notulen\.txt/ })
+    .getByRole('button', { name: 'Delen' })
+    .click()
+  await page.getByRole('button', { name: 'Link maken' }).click()
+
+  const link = page.locator('.melding input')
+  await expect(link).toBeVisible()
+  const url = await link.inputValue()
+  expect(url).toContain('/gedeeld/')
+
+  // Een tweede browsercontext heeft geen sessie: precies wat een ontvanger is.
+  const bezoeker = await context.browser()!.newContext({ ignoreHTTPSErrors: true })
+  const bezoekPagina = await bezoeker.newPage()
+  await bezoekPagina.goto(url)
+  await expect(bezoekPagina.getByRole('heading', { name: 'notulen.txt' })).toBeVisible()
+  await expect(bezoekPagina.getByRole('button', { name: 'Downloaden' })).toBeVisible()
+  await bezoeker.close()
+})
+
+test('verwijderen en terugzetten via de prullenbak', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('E-mailadres').fill(BEHEERDER)
+  await page.getByLabel('Wachtwoord').fill(WACHTWOORD)
+  await page.getByRole('button', { name: 'Aanmelden' }).click()
+
+  page.once('dialog', (dialoog) => void dialoog.accept('Tijdelijk'))
+  await page.getByRole('button', { name: 'Nieuwe map' }).click()
+  await expect(page.getByRole('button', { name: 'Tijdelijk/' })).toBeVisible()
+
+  page.once('dialog', (dialoog) => void dialoog.accept())
+  await page
+    .getByRole('row', { name: /Tijdelijk/ })
+    .getByRole('button', { name: 'Verwijderen' })
+    .click()
+  await expect(page.getByRole('button', { name: 'Tijdelijk/' })).toHaveCount(0)
+
+  await page.getByRole('link', { name: 'Prullenbak' }).click()
+  await expect(page.getByRole('heading', { name: 'Prullenbak' })).toBeVisible()
+  await page
+    .getByRole('row', { name: /Tijdelijk/ })
+    .getByRole('button', { name: 'Terugzetten' })
+    .click()
+  await expect(page.getByText('De prullenbak is leeg.')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Terug naar de bestanden' }).click()
+  await expect(page.getByRole('button', { name: 'Tijdelijk/' })).toBeVisible()
+})
+
+test('beheer toont gebruikers en de audit log', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('E-mailadres').fill(BEHEERDER)
+  await page.getByLabel('Wachtwoord').fill(WACHTWOORD)
+  await page.getByRole('button', { name: 'Aanmelden' }).click()
+
+  await page.getByRole('link', { name: 'Beheer' }).click()
+  await expect(page.getByRole('heading', { name: 'Gebruikers' })).toBeVisible()
+  await expect(page.getByText(BEHEERDER)).toBeVisible()
+
+  await page.getByRole('button', { name: 'Audit log' }).click()
+  await expect(page.getByText('node.folder.created').first()).toBeVisible()
+})

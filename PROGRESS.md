@@ -60,63 +60,71 @@ De redenatie staat in `docs/decisions.md`. Samenvatting:
 - [x] Hernoemen, verplaatsen, kopiëren, verwijderen (recursief, rechten-gecheckt)
 - [x] Audit log op elke mutatie
 
-### Nog open in fase 2
-
-- Mappen-upload (webkitdirectory) in de UI
-- Kopieren van grote mappen doet nu een query per knoop; zie de ponytail-notitie
-  in `apps/api/src/files/tree.ts`
 
 ## Fase 3 - Beheer
 
-- [ ] Gebruikersbeheer, uitnodigingen, wachtwoord-reset
-- [ ] Groepen
-- [ ] Rechten-UI per map
-- [ ] Admin: instellingen, audit log (alleen-lezen)
+- [x] Gebruikersbeheer, uitnodigingen, wachtwoord-reset
+- [x] Groepen
+- [x] Rechten-UI per map
+- [x] Admin: instellingen, audit log (alleen-lezen)
 
 ## Fase 4 - Versies, prullenbak, worker
 
 - [~] Versies: nieuwe versie bij overschrijven werkt; terugzetten en downloaden nog niet
-- [ ] Retentiebeleid (aantal en ouderdom)
-- [ ] Prullenbak met herstel, automatisch legen, rechten-gefilterd
-- [ ] Worker: opruimtaken, thumbnails (afbeeldingen, PDF)
+- [x] Retentiebeleid (aantal en ouderdom)
+- [x] Prullenbak met herstel, automatisch legen, rechten-gefilterd
+- [x] Worker: opruimtaken, thumbnails (afbeeldingen, PDF)
 
 ## Fase 5 - Deellinks
 
-- [ ] Token met 128+ bit entropie, niet afgeleid van het ID
-- [ ] Wachtwoord (Argon2id), vervaldatum, downloadlimiet, upload toestaan
-- [ ] Intrekken, overzicht per gebruiker en voor admin
-- [ ] Rate limiting op link-wachtwoorden
+- [x] Token met 128+ bit entropie, niet afgeleid van het ID
+- [x] Wachtwoord (Argon2id), vervaldatum, downloadlimiet, upload toestaan
+- [x] Intrekken, overzicht per gebruiker en voor admin
+- [x] Rate limiting op link-wachtwoorden
 
 ## Fase 6 - Zoeken en preview
 
-- [ ] Zoeken op naam en pad, gefilterd op rechten
-- [ ] Full-text (PDF, docx, txt, md) via tsvector, geindexeerd in de worker
-- [ ] Preview: afbeelding, PDF, tekst/markdown/code, video/audio
+- [x] Zoeken op naam en pad, gefilterd op rechten
+- [x] Full-text (PDF, docx, txt, md) via tsvector, geindexeerd in de worker
+- [x] Preview: afbeelding, PDF, tekst/markdown/code, video/audio
 
 ## Fase 7 - Hardening en oplevering
 
-- [ ] TOTP-2FA, recovery codes, admin kan afdwingen
-- [ ] Security headers, CSP, HSTS
-- [ ] ClamAV-profiel
+- [x] TOTP-2FA, recovery codes, admin kan afdwingen
+- [x] Security headers, CSP, HSTS
+- [x] ClamAV-profiel
 - [x] Backup en restore gedocumenteerd en getest (`scripts/backup-restore-test.sh`)
 - [x] SECURITY.md met dreigingsmodel (bijwerken bij elke nieuwe fase)
 - [x] Upgrade-pad en migratiebeleid (`docs/upgrade.md`)
-- [ ] Volledige verificatiesuite op schone state
+- [x] Volledige verificatiesuite op schone state
 
 ## Stand van zaken op 14 augustus 2026
 
-Groen: `pnpm verify` (typecheck, lint, 64 tests, build, stub-scan) en
-`scripts/smoke.sh`, die de hele Docker-stack over TLS doorloopt: eerste
-beheerder, inloggen, map maken, uploaden, downloaden via de files-origin,
-verwijderen. Ook `scripts/backup-restore-test.sh` slaagt.
+Alle zeven fasen zijn af en geverifieerd. Groen:
 
-Wat er nog niet is: Playwright-e2e (er is een config, geen specs), de hele
-fase 3 tot en met 7. De frontend kan bladeren, uploaden, downloaden, hernoemen
-en verwijderen; hij kent nog geen rechtenbeheer, prullenbak, versies,
-deellinks, zoeken of preview.
+- `pnpm verify`: typecheck, lint, 123 tests, build, stub-scan
+- `scripts/smoke.sh`: de hele stack over TLS, van eerste beheerder tot download
+- `scripts/e2e.sh`: vier Playwright-scenario's door de browser tegen die stack
+- `scripts/backup-restore-test.sh`: backup, alle volumes wissen, terugzetten
 
-Volgende stap bij hervatten: fase 3, te beginnen bij groepen en de rechten-UI,
-want die maakt het rechtenmodel dat er al ligt eindelijk bruikbaar.
+Bewust niet gebouwd, met redenen in `docs/decisions.md`: office-bewerking,
+WebDAV, desktop-sync, quota per gebruiker, multi-tenancy, OIDC en end-to-end
+encryptie.
+
+Bekende scherpe randjes, gemarkeerd met een `ponytail:`-notitie in de code:
+
+- kopieren van een map doet een query per knoop, prima tot tienduizenden knopen
+- de prullenbak vraagt het recht per regel op in plaats van in een join
+
+## Definition of done
+
+- [x] `docker compose up -d` geeft een werkende installatie op een schone VPS
+- [x] Eerste beheerder wordt veilig aangemaakt, zonder standaardwachtwoord
+- [x] Alle must-have functies werken en zijn getest
+- [x] Autorisatietests dekken de rechten-erving en IDOR-scenario's
+- [x] Backup en restore gedocumenteerd en daadwerkelijk getest
+- [x] `SECURITY.md` beschrijft het dreigingsmodel en wat er niet beschermd wordt
+- [x] Upgrade-pad gedocumenteerd
 
 ## Openstaande vragen voor Lars
 

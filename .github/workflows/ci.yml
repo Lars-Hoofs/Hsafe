@@ -42,7 +42,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
 
-  e2e:
+  stack:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -54,6 +54,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: bash scripts/smoke.sh
+      - run: bash scripts/e2e.sh
+      - run: bash scripts/backup-restore-test.sh
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
