@@ -22,6 +22,9 @@ const schema = z
       .default(5 * 1024 ** 3),
 
     TRASH_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
+    // Nul betekent bewaren: een audit log die vanzelf verdwijnt is precies wat
+    // je niet wilt als je achteraf moet uitzoeken wat er is gebeurd.
+    AUDIT_RETENTION_DAYS: z.coerce.number().int().nonnegative().default(0),
     VERSION_RETENTION_COUNT: z.coerce.number().int().positive().default(10),
     VERSION_RETENTION_DAYS: z.coerce.number().int().positive().default(90),
 

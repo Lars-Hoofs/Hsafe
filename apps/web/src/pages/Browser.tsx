@@ -240,6 +240,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
           onChange={(e) => setZoekterm(e.target.value)}
         />
         <span className="spacer" />
+        <a href="/links">Gedeeld</a>
         <a href="/prullenbak">Prullenbak</a>
         {user.isAdmin && <a href="/beheer">Beheer</a>}
         <a href="/instellingen">Instellingen</a>

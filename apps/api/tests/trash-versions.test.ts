@@ -149,6 +149,55 @@ describe('versies', () => {
   })
 })
 
+describe('kopieren', () => {
+  it('neemt een hele tak mee, met de inhoud van de bestanden', async () => {
+    const admin = await createUser(harness.db, { isAdmin: true })
+    const bron = await createFolder(harness.db, ROOT_NODE_ID, 'Bron')
+    const diep = await createFolder(harness.db, bron.id, 'Diep')
+    const dieper = await createFolder(harness.db, diep.id, 'Dieper')
+    const doel = await createFolder(harness.db, ROOT_NODE_ID, 'Doel')
+
+    const c = await loginAs(harness.app, admin)
+    await upload(c, bron.id, 'boven.txt', 'inhoud boven')
+    await upload(c, dieper.id, 'onder.txt', 'inhoud onder')
+
+    const kopie = await c.post(`/api/nodes/${bron.id}/copy`, { targetId: doel.id })
+    expect(kopie.status).toBe(200)
+    const kopieId = (kopie.body as { node: { id: string; name: string } }).node.id
+
+    const boven = (await c.get(`/api/nodes/${kopieId}`)).body as Listing
+    expect(boven.children.map((k) => k.name).sort()).toEqual(['Diep', 'boven.txt'])
+    expect(await inhoudVan(c, await vindBestand(c, kopieId, 'boven.txt'))).toBe('inhoud boven')
+
+    const diepId = boven.children.find((k) => k.name === 'Diep')!.id
+    const dieperId = ((await c.get(`/api/nodes/${diepId}`)).body as Listing).children[0]!.id
+    const onderId = await vindBestand(c, dieperId, 'onder.txt')
+    expect(await inhoudVan(c, onderId)).toBe('inhoud onder')
+
+    // De kopie deelt de opslag met het origineel: een inhoud, twee versies.
+    const sleutels = await harness.sql`SELECT DISTINCT storage_key FROM file_versions`
+    expect(sleutels).toHaveLength(2)
+    const versies = await harness.sql`SELECT count(*)::int AS n FROM file_versions`
+    expect(versies[0]!.n).toBe(4)
+  })
+
+  it('laat het origineel ongemoeid als de kopie wordt gewijzigd', async () => {
+    const admin = await createUser(harness.db, { isAdmin: true })
+    const bron = await createFolder(harness.db, ROOT_NODE_ID, 'Bron')
+    const doel = await createFolder(harness.db, ROOT_NODE_ID, 'Doel')
+
+    const c = await loginAs(harness.app, admin)
+    await upload(c, bron.id, 'brief.txt', 'origineel')
+    const kopie = await c.post(`/api/nodes/${bron.id}/copy`, { targetId: doel.id })
+    const kopieId = (kopie.body as { node: { id: string } }).node.id
+
+    const kopieBestand = await vindBestand(c, kopieId, 'brief.txt')
+    await c.patch(`/api/nodes/${kopieBestand}`, { name: 'hernoemd.txt' })
+
+    expect(await vindBestand(c, bron.id, 'brief.txt')).toBeTruthy()
+  })
+})
+
 describe('prullenbak', () => {
   it('toont wat je zelf mocht zien en niets anders', async () => {
     const anna = await createUser(harness.db, { email: 'anna@example.org' })

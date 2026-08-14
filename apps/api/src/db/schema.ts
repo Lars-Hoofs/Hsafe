@@ -125,7 +125,8 @@ export const fileVersions = pgTable(
       .notNull()
       .references(() => nodes.id, { onDelete: 'cascade' }),
     version: integer().notNull(),
-    storageKey: uuid('storage_key').notNull().unique(),
+    // Bewust niet uniek: een kopie wijst naar dezelfde bytes. Zie migratie 0003.
+    storageKey: uuid('storage_key').notNull(),
     size: bigint({ mode: 'number' }).notNull(),
     mime: text().notNull().default('application/octet-stream'),
     checksum: text(),

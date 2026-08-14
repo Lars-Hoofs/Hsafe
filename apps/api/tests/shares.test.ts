@@ -229,6 +229,118 @@ describe('een gedeelde map', () => {
   })
 })
 
+describe('uploaden via een deellink', () => {
+  async function gedeeldeMap(extra: Record<string, unknown> = {}) {
+    const admin = await createUser(harness.db, { isAdmin: true })
+    const map = await createFolder(harness.db, ROOT_NODE_ID, 'Inbox')
+    const binnen = await createFolder(harness.db, map.id, 'Binnenin')
+    const buiten = await createFolder(harness.db, ROOT_NODE_ID, 'Prive')
+    const c = await loginAs(harness.app, admin)
+    const { url } = (await c.post(`/api/nodes/${map.id}/shares`, extra)).body as { url: string }
+    return { admin, c, map, binnen, buiten, token: await tokenVan(url) }
+  }
+
+  /** Begint een upload met een deellink in plaats van een sessie. */
+  async function uploadViaLink(
+    b: Awaited<ReturnType<typeof bezoeker>>,
+    token: string,
+    parentId: string,
+    filename: string,
+    content: string,
+    grant?: string,
+  ) {
+    const created = await b.request('POST', '/api/uploads', {
+      headers: {
+        'tus-resumable': '1.0.0',
+        'upload-length': String(Buffer.byteLength(content)),
+        'upload-metadata': metadata({
+          shareToken: token,
+          ...(grant ? { shareGrant: grant } : {}),
+          parentId,
+          filename,
+          filetype: 'text/plain',
+        }),
+      },
+    })
+    if (created.status !== 201) return { created, patched: null }
+
+    const path = new URL(String(created.headers.location), 'https://app.localhost').pathname
+    const patched = await b.request('PATCH', path, {
+      body: content,
+      headers: {
+        'tus-resumable': '1.0.0',
+        'upload-offset': '0',
+        'content-type': 'application/offset+octet-stream',
+      },
+    })
+    return { created, patched }
+  }
+
+  it('laat een bezoeker uploaden in een map die als editor is gedeeld', async () => {
+    const { c, map, token } = await gedeeldeMap({ level: 'editor' })
+    const b = await bezoeker()
+
+    const { created, patched } = await uploadViaLink(b, token, map.id, 'van-buiten.txt', 'hallo')
+    expect(created.status).toBe(201)
+    expect(patched?.status).toBe(200)
+
+    const inhoud = (await c.get(`/api/nodes/${map.id}`)).body as {
+      children: { name: string; size: number | null }[]
+    }
+    expect(inhoud.children.find((k) => k.name === 'van-buiten.txt')?.size).toBe(5)
+  })
+
+  it('weigert uploaden via een link die alleen lezen toestaat', async () => {
+    const { map, token } = await gedeeldeMap()
+    const b = await bezoeker()
+
+    const { created } = await uploadViaLink(b, token, map.id, 'stiekem.txt', 'nee')
+    expect(created.status).toBe(403)
+  })
+
+  it('laat uploaden in een submap maar niet buiten de gedeelde map', async () => {
+    const { binnen, buiten, token } = await gedeeldeMap({ level: 'editor' })
+    const b = await bezoeker()
+
+    expect((await uploadViaLink(b, token, binnen.id, 'mag.txt', 'ja')).created.status).toBe(201)
+    expect((await uploadViaLink(b, token, buiten.id, 'mag-niet.txt', 'nee')).created.status).toBe(
+      404,
+    )
+  })
+
+  it('vraagt ook bij uploaden eerst het wachtwoord van de link', async () => {
+    const { map, token } = await gedeeldeMap({ level: 'editor', password: 'geheim wachtwoord' })
+    const b = await bezoeker()
+
+    expect((await uploadViaLink(b, token, map.id, 'zonder.txt', 'nee')).created.status).toBe(401)
+
+    const { grant } = (
+      await b.post(`/api/public/${token}/unlock`, { password: 'geheim wachtwoord' })
+    ).body as { grant: string }
+    expect((await uploadViaLink(b, token, map.id, 'met.txt', 'ja', grant)).created.status).toBe(201)
+  })
+
+  it('weigert uploaden via een ingetrokken link', async () => {
+    const { c, map, token } = await gedeeldeMap({ level: 'editor' })
+    const lijst = (await c.get(`/api/nodes/${map.id}/shares`)).body as { shares: { id: string }[] }
+    await c.del(`/api/shares/${lijst.shares[0]!.id}`)
+
+    const b = await bezoeker()
+    expect((await uploadViaLink(b, token, map.id, 'te-laat.txt', 'nee')).created.status).toBe(404)
+  })
+
+  it('schrijft de upload op naam van wie de link maakte', async () => {
+    const { admin, map, token } = await gedeeldeMap({ level: 'editor' })
+    const b = await bezoeker()
+    await uploadViaLink(b, token, map.id, 'van-buiten.txt', 'hallo')
+
+    const [rij] = await harness.sql`
+      SELECT owner_id FROM nodes WHERE name = 'van-buiten.txt'
+    `
+    expect(String(rij!.owner_id)).toBe(admin.id)
+  })
+})
+
 describe('overzicht van links', () => {
   it('toont een gebruiker zijn eigen links en een beheerder alles', async () => {
     const admin = await createUser(harness.db, { isAdmin: true })

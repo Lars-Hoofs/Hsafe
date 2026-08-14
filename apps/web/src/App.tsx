@@ -4,6 +4,7 @@ import { Beheer } from './pages/Beheer.js'
 import { Browser } from './pages/Browser.js'
 import { Gedeeld } from './pages/Gedeeld.js'
 import { Instellingen } from './pages/Instellingen.js'
+import { Links } from './pages/Links.js'
 import { Login } from './pages/Login.js'
 import { Prullenbak } from './pages/Prullenbak.js'
 import { Setup } from './pages/Setup.js'
@@ -57,6 +58,7 @@ export function App() {
     case 'binnen':
       if (pad.startsWith('/beheer') && stand.user.isAdmin) return <Beheer />
       if (pad.startsWith('/prullenbak')) return <Prullenbak />
+      if (pad.startsWith('/links')) return <Links user={stand.user} />
       if (pad.startsWith('/instellingen')) return <Instellingen user={stand.user} />
       return <Browser user={stand.user} onLoggedOut={() => setStand({ fase: 'login' })} />
   }

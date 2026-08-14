@@ -1,8 +1,7 @@
-import { atLeast } from '@kluis/shared'
+import { atLeast, type PermissionLevel } from '@kluis/shared'
 import { eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { audit } from '../audit.js'
-import { effectiveLevel } from '../authz/permissions.js'
 import { loggedIn, onNode } from '../authz/policies.js'
 import { nodes } from '../db/schema.js'
 import { purgeSubtree } from '../files/purge.js'
@@ -16,8 +15,10 @@ const pick = (input: { params: { id: string } }) => input.params.id
  * De prullenbak toont alleen de bovenkant van elke weggegooide tak: gooi je een
  * map weg, dan zie je die map en niet ook alles wat erin zat.
  *
- * ponytail: het recht wordt per regel opgevraagd. De prullenbak is klein
- * genoeg; wordt hij groot, dan moet dit een join worden zoals in listChildren.
+ * Het recht per regel wordt in dezelfde query bepaald. De CTE `omhoog` loopt
+ * vanaf elke weggegooide tak naar de wortel en onthoudt waar hij begon; de
+ * dichtstbijzijnde voorouder met een toekenning wint, precies zoals
+ * effectiveLevel dat voor een enkele knoop doet.
  */
 const list = defineRoute({
   method: 'GET',
@@ -29,33 +30,56 @@ const list = defineRoute({
       kind: 'folder' | 'file'
       name: string
       deleted_at: Date
-      deleted_by: string | null
       size: string | null
+      level: PermissionLevel
     }>(sql`
-      SELECT n.id, n.kind, n.name, n.deleted_at, n.deleted_by, v.size::text AS size
-        FROM nodes n
-        LEFT JOIN nodes p ON p.id = n.parent_id
-        LEFT JOIN file_versions v ON v.id = n.current_version_id
-       WHERE n.deleted_at IS NOT NULL
-         AND (p.id IS NULL OR p.deleted_at IS NULL)
-       ORDER BY n.deleted_at DESC
-       LIMIT 500
+      WITH RECURSIVE subject AS (
+        SELECT 'user'::text AS kind, ${extra.user.id}::uuid AS id
+        UNION ALL
+        SELECT 'group', group_id FROM group_members WHERE user_id = ${extra.user.id}
+      ),
+      wortels AS (
+        SELECT n.id, n.kind, n.name, n.deleted_at, n.current_version_id
+          FROM nodes n
+          LEFT JOIN nodes p ON p.id = n.parent_id
+         WHERE n.deleted_at IS NOT NULL
+           AND (p.id IS NULL OR p.deleted_at IS NULL)
+         ORDER BY n.deleted_at DESC
+         LIMIT 500
+      ),
+      omhoog AS (
+        SELECT w.id AS start, w.id AS knoop, n.parent_id, 0 AS diepte
+          FROM wortels w JOIN nodes n ON n.id = w.id
+        UNION ALL
+        SELECT o.start, p.id, p.parent_id, o.diepte + 1
+          FROM omhoog o JOIN nodes p ON p.id = o.parent_id
+      ),
+      dichtstbij AS (
+        SELECT DISTINCT ON (o.start) o.start, p.level
+          FROM omhoog o
+          JOIN permissions p ON p.node_id = o.knoop
+          JOIN subject s ON s.kind = p.subject_type AND s.id = p.subject_id
+         ORDER BY o.start, o.diepte,
+                  CASE p.level WHEN 'manager' THEN 3 WHEN 'editor' THEN 2 ELSE 1 END DESC
+      )
+      SELECT w.id, w.kind, w.name, w.deleted_at, v.size::text AS size,
+             ${extra.user.isAdmin ? sql`'manager'::text` : sql`d.level`} AS level
+        FROM wortels w
+        LEFT JOIN file_versions v ON v.id = w.current_version_id
+        ${extra.user.isAdmin ? sql`LEFT JOIN` : sql`JOIN`} dichtstbij d ON d.start = w.id
+       ORDER BY w.deleted_at DESC
     `)
 
-    const zichtbaar = []
-    for (const row of rows) {
-      const level = await effectiveLevel(app.db, extra.user, row.id)
-      if (level === null) continue
-      zichtbaar.push({
+    return {
+      items: rows.map((row) => ({
         id: row.id,
         kind: row.kind,
         name: row.name,
         size: row.size === null ? null : Number(row.size),
         deletedAt: row.deleted_at,
-        canPurge: atLeast(level, 'manager'),
-      })
+        canPurge: atLeast(row.level, 'manager'),
+      })),
     }
-    return { items: zichtbaar }
   },
 })
 

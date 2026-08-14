@@ -2,7 +2,7 @@ import { nextFreeName, type PermissionLevel } from '@kluis/shared'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { Actor } from '../authz/permissions.js'
 import type { Db } from '../db/client.js'
-import { fileVersions, nodes } from '../db/schema.js'
+import { nodes } from '../db/schema.js'
 import { badRequest, conflict, forbidden } from '../http/errors.js'
 
 export type NodeRow = typeof nodes.$inferSelect
@@ -155,12 +155,17 @@ export async function move(db: Db, node: NodeRow, targetId: string): Promise<Nod
 }
 
 /**
- * Kopieert een knoop en, bij een map, alles eronder. De inhoud van bestanden
- * wordt niet gedupliceerd: de nieuwe versie wijst naar dezelfde opslagsleutel.
- * Blobs worden nooit overschreven, alleen bijgemaakt, dus dat is veilig.
+ * Kopieert een knoop en, bij een map, alles eronder.
  *
- * ponytail: kopieert recursief in de applicatie, een rij per knoop. Prima tot
- * tienduizenden knopen; daarboven is een INSERT ... SELECT met een CTE nodig.
+ * Twee statements, ongeacht hoe groot de tak is. Het eerste maakt alle knopen
+ * in een recursieve CTE en geeft terug welk nieuw id bij welk oud id hoort; het
+ * tweede hangt daar de versies aan. De zelfverwijzende foreign key op parent_id
+ * werkt binnen een enkele INSERT, omdat Postgres die controle pas aan het eind
+ * van het statement uitvoert.
+ *
+ * De inhoud van bestanden wordt niet gedupliceerd: de nieuwe versie wijst naar
+ * dezelfde opslagsleutel. Blobs worden nooit overschreven, alleen bijgemaakt,
+ * en bij het legen van de prullenbak wordt geteld wie er nog naar wijst.
  */
 export async function copy(
   db: Db,
@@ -180,56 +185,57 @@ export async function copy(
         .where(and(eq(nodes.parentId, targetId), isNull(nodes.deletedAt)))
     ).map((row) => row.name),
   )
+  const naam = nextFreeName(node.name, taken)
 
-  return copyInto(db, node, targetId, nextFreeName(node.name, taken), ownerId)
-}
-
-async function copyInto(
-  db: Db,
-  source: NodeRow,
-  parentId: string,
-  name: string,
-  ownerId: string,
-): Promise<NodeRow> {
-  const [created] = await withNameConflict(name, () =>
-    db.insert(nodes).values({ parentId, kind: source.kind, name, ownerId }).returning(),
+  const gekopieerd = await withNameConflict(naam, () =>
+    db.execute<{ nieuw_id: string; oud_id: string; is_wortel: boolean }>(sql`
+      WITH RECURSIVE down AS (
+        SELECT id, parent_id, kind, name FROM nodes WHERE id = ${node.id}
+        UNION ALL
+        SELECT n.id, n.parent_id, n.kind, n.name
+          FROM nodes n JOIN down d ON n.parent_id = d.id
+         WHERE n.deleted_at IS NULL
+      ),
+      hernummerd AS (
+        SELECT id AS oud_id, gen_random_uuid() AS nieuw_id, parent_id, kind, name FROM down
+      )
+      INSERT INTO nodes (id, parent_id, kind, name, owner_id)
+      SELECT h.nieuw_id,
+             CASE WHEN h.oud_id = ${node.id} THEN ${targetId}::uuid ELSE ouder.nieuw_id END,
+             h.kind,
+             CASE WHEN h.oud_id = ${node.id} THEN ${naam} ELSE h.name END,
+             ${ownerId}::uuid
+        FROM hernummerd h
+        LEFT JOIN hernummerd ouder ON ouder.oud_id = h.parent_id
+      RETURNING id AS nieuw_id,
+                (SELECT oud_id FROM hernummerd WHERE hernummerd.nieuw_id = nodes.id) AS oud_id,
+                (nodes.parent_id = ${targetId}::uuid) AS is_wortel
+    `),
   )
-  if (!created) throw conflict('name_taken', `Er bestaat daar al iets met de naam ${name}`)
 
-  if (source.kind === 'file' && source.currentVersionId) {
-    const [version] = await db
-      .select()
-      .from(fileVersions)
-      .where(eq(fileVersions.id, source.currentVersionId))
-    if (version) {
-      const [copied] = await db
-        .insert(fileVersions)
-        .values({
-          nodeId: created.id,
-          version: 1,
-          storageKey: version.storageKey,
-          size: version.size,
-          mime: version.mime,
-          checksum: version.checksum,
-          scanStatus: version.scanStatus,
-          createdBy: ownerId,
-        })
-        .returning()
-      await db.update(nodes).set({ currentVersionId: copied!.id }).where(eq(nodes.id, created.id))
-    }
-  }
+  const nieuweIds = gekopieerd.map((row) => row.nieuw_id)
+  const oudeIds = gekopieerd.map((row) => row.oud_id)
 
-  if (source.kind === 'folder') {
-    const children = await db
-      .select()
-      .from(nodes)
-      .where(and(eq(nodes.parentId, source.id), isNull(nodes.deletedAt)))
-    for (const child of children) {
-      await copyInto(db, child, created.id, child.name, ownerId)
-    }
-  }
+  await db.execute(sql`
+    WITH koppeling AS (
+      SELECT * FROM unnest(${sql.param(nieuweIds)}::uuid[], ${sql.param(oudeIds)}::uuid[])
+        AS t(nieuw_id, oud_id)
+    ),
+    versies AS (
+      INSERT INTO file_versions (node_id, version, storage_key, size, mime, checksum, scan_status, created_by)
+      SELECT k.nieuw_id, 1, v.storage_key, v.size, v.mime, v.checksum, v.scan_status, ${ownerId}
+        FROM koppeling k
+        JOIN nodes bron ON bron.id = k.oud_id
+        JOIN file_versions v ON v.id = bron.current_version_id
+      RETURNING id, node_id
+    )
+    UPDATE nodes SET current_version_id = versies.id
+      FROM versies WHERE nodes.id = versies.node_id
+  `)
 
-  return created
+  const wortel = gekopieerd.find((row) => row.is_wortel)
+  const [rij] = await db.select().from(nodes).where(eq(nodes.id, wortel!.nieuw_id))
+  return rij!
 }
 
 /**

@@ -2,6 +2,7 @@ import { Queue, Worker } from 'bullmq'
 import { Redis } from 'ioredis'
 import { loadConfig } from './config.js'
 import { createDb } from './db/client.js'
+import { opruimenAuditLog, opruimenHalveUploads, opruimenSessies } from './files/opruimen.js'
 import { verwerkVersie } from './files/process.js'
 import { purgeExpiredTrash, pruneVersions } from './files/purge.js'
 import { BESTANDEN, ONDERHOUD, VERWERK_VERSIE } from './jobs.js'
@@ -17,6 +18,12 @@ const taken = {
   async 'prullenbak-legen'() {
     const resultaat = await purgeExpiredTrash(db, storage, config.TRASH_RETENTION_DAYS)
     return `${resultaat.nodes} knopen en ${resultaat.blobs} bestanden definitief verwijderd`
+  },
+  async 'restanten-opruimen'() {
+    const uploads = await opruimenHalveUploads(config.STORAGE_PATH)
+    const sessies = await opruimenSessies(db)
+    const audit = await opruimenAuditLog(db, config.AUDIT_RETENTION_DAYS)
+    return `${uploads} halve uploads, ${sessies} sessies en ${audit} auditregels opgeruimd`
   },
   async 'versies-opruimen'() {
     const resultaat = await pruneVersions(
@@ -36,6 +43,7 @@ const onderhoud = new Queue(ONDERHOUD, { connection })
 // Elke nacht, met een uur ertussen zodat ze elkaar niet in de weg zitten.
 await onderhoud.upsertJobScheduler('prullenbak-legen', { pattern: '0 3 * * *' })
 await onderhoud.upsertJobScheduler('versies-opruimen', { pattern: '0 4 * * *' })
+await onderhoud.upsertJobScheduler('restanten-opruimen', { pattern: '0 5 * * *' })
 
 const onderhoudWorker = new Worker(
   ONDERHOUD,
