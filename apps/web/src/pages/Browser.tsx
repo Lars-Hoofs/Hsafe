@@ -974,7 +974,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
                           </button>
                         </>
                       )}
-                      {!treffers && mag('manager') && entry.kind === 'folder' && (
+                      {!treffers && mag('manager') && entry.kind !== 'link' && (
                         <button
                           className="tekstknop"
                           onClick={() => setDialoog({ soort: 'rechten', entry })}

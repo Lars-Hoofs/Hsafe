@@ -132,10 +132,15 @@ export type Share = {
   level: 'viewer' | 'editor'
   expiresAt: string | null
   maxDownloads: number | null
+  maxVisitors: number | null
   downloads: number
   createdAt: string
   creator: string | null
   hasPassword: boolean
+  pausedAt: string | null
+  uploadOnly: boolean
+  notify: boolean
+  watermark: boolean
   name?: string
   nodeId?: string
 }

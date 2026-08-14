@@ -1,8 +1,8 @@
 import { createHmac } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { safeEqual } from '../auth/tokens.js'
 import type { Db } from '../db/client.js'
-import { nodes, shareLinks } from '../db/schema.js'
+import { nodes, shareLinks, shareVisits } from '../db/schema.js'
 import { notFound } from '../http/errors.js'
 import { isDescendant } from './tree.js'
 
@@ -33,11 +33,65 @@ export async function resolveShare(db: Db, tokenHash: string): Promise<ResolvedS
   const verlopen = share.expiresAt !== null && share.expiresAt.getTime() < Date.now()
   const opgebruikt = share.maxDownloads !== null && share.downloads >= share.maxDownloads
 
-  if (share.revokedAt !== null || verlopen || opgebruikt || node.deletedAt !== null) {
+  if (
+    share.revokedAt !== null ||
+    share.pausedAt !== null ||
+    verlopen ||
+    opgebruikt ||
+    node.deletedAt !== null
+  ) {
     throw notFound('Deze link bestaat niet of doet het niet meer')
   }
 
   return { share, node }
+}
+
+/**
+ * Herkent een bezoeker zonder te weten wie het is.
+ *
+ * Een hash van het adres met het serversecret erbij: genoeg om te zien of het
+ * dezelfde bezoeker is, en niet terug te rekenen naar een adres. Zo staat er
+ * geen lijst met ip-adressen van klanten in de database die bij een lek naar
+ * buiten rolt.
+ */
+export function bezoekerHash(ip: string, shareId: string, secret: string): string {
+  return createHmac('sha256', secret).update(`${shareId}.${ip}`).digest('base64url')
+}
+
+/**
+ * Legt een bezoek vast en bewaakt daarbij de grens op het aantal verschillende
+ * bezoekers. Gooit als deze bezoeker nieuw is en de grens al bereikt was.
+ */
+export async function noteerBezoek(
+  db: Db,
+  share: typeof shareLinks.$inferSelect,
+  wat: {
+    action: 'bekeken' | 'gedownload' | 'geupload'
+    nodeId: string | null
+    visitorHash: string
+  },
+): Promise<void> {
+  if (share.maxVisitors !== null) {
+    const [gezien] = await db.execute<{ eerder: boolean; aantal: string }>(sql`
+      SELECT EXISTS (
+               SELECT 1 FROM share_visits
+                WHERE share_id = ${share.id} AND visitor_hash = ${wat.visitorHash}
+             ) AS eerder,
+             (SELECT count(DISTINCT visitor_hash)::text FROM share_visits
+               WHERE share_id = ${share.id}) AS aantal
+    `)
+
+    if (!gezien?.eerder && Number(gezien?.aantal ?? 0) >= share.maxVisitors) {
+      throw notFound('Deze link bestaat niet of doet het niet meer')
+    }
+  }
+
+  await db.insert(shareVisits).values({
+    shareId: share.id,
+    nodeId: wat.nodeId,
+    action: wat.action,
+    visitorHash: wat.visitorHash,
+  })
 }
 
 const GRANT_TTL_SECONDS = 1800

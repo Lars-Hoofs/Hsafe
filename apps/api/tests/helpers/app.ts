@@ -106,6 +106,7 @@ export function client(app: FastifyInstance, origin = 'https://app.kluis.localho
     post: (url: string, body?: unknown, options?: { headers?: Record<string, string> }) =>
       request('POST', url, { body, ...options }),
     patch: (url: string, body?: unknown) => request('PATCH', url, { body }),
+    put: (url: string, body?: unknown) => request('PUT', url, { body }),
     del: (url: string) => request('DELETE', url),
   }
 }

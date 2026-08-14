@@ -199,7 +199,48 @@ export const shareLinks = pgTable('share_links', {
     .references(() => users.id, { onDelete: 'cascade' }),
   createdAt: now(),
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  /** Leesbaar stukje voor in de URL; alleen versiering, het token telt. */
+  slug: text(),
+  /** Bezoeker kan uploaden en ziet verder niets. */
+  uploadOnly: boolean('upload_only').notNull().default(false),
+  pausedAt: timestamp('paused_at', { withTimezone: true }),
+  maxVisitors: integer('max_visitors'),
+  notify: boolean().notNull().default(false),
+  watermark: boolean().notNull().default(false),
 })
+
+export const shareVisits = pgTable(
+  'share_visits',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    shareId: uuid('share_id')
+      .notNull()
+      .references(() => shareLinks.id, { onDelete: 'cascade' }),
+    nodeId: uuid('node_id').references(() => nodes.id, { onDelete: 'set null' }),
+    action: text().$type<'bekeken' | 'gedownload' | 'geupload'>().notNull(),
+    /** Hash van het adres met een geheim; genoeg om dezelfde te herkennen. */
+    visitorHash: text('visitor_hash').notNull(),
+    at: now(),
+  },
+  (t) => [index('share_visits_share_idx').on(t.shareId, t.at)],
+)
+
+export const shareRecipients = pgTable(
+  'share_recipients',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    shareId: uuid('share_id')
+      .notNull()
+      .references(() => shareLinks.id, { onDelete: 'cascade' }),
+    email: text().notNull(),
+    codeHash: text('code_hash').notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    firstUse: timestamp('first_use', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdAt: now(),
+  },
+  (t) => [unique('share_recipients_share_id_email_key').on(t.shareId, t.email)],
+)
 
 export const auditLog = pgTable('audit_log', {
   id: bigserial({ mode: 'number' }).primaryKey(),

@@ -74,19 +74,19 @@ draaiende stack werkt, niet alleen tegen een test met verzonnen data.
 
 ## Batch 5 - Delen
 
-- [ ] 53. Aanleverlink waarop alleen geupload kan worden
-- [ ] 54. Deellink met een eigen leesbaar stuk in de URL
-- [ ] 55. QR-code bij een deellink
-- [ ] 56. Deelpagina met eigen logo en kleuren
-- [ ] 57. Downloadlog per link
-- [ ] 58. Vervaldatum verlengen zonder nieuwe link
-- [ ] 59. De link vanuit Kluis mailen
-- [ ] 60. Link naar een lijst e-mailadressen, elk met een eigen code
-- [ ] 61. Melding als iemand je gedeelde map gebruikt
-- [ ] 62. Delen met een groep vanuit de bestandslijst
-- [ ] 63. Maximum op unieke bezoekers
-- [ ] 64. Link pauzeren in plaats van intrekken
-- [ ] 65. Watermerk met de naam van de kijker op een PDF-preview
+- [x] 53. Aanleverlink waarop alleen geupload kan worden
+- [x] 54. Deellink met een eigen leesbaar stuk in de URL
+- [x] 55. QR-code bij een deellink
+- [x] 56. Deelpagina met eigen logo en kleuren
+- [x] 57. Downloadlog per link
+- [x] 58. Vervaldatum verlengen zonder nieuwe link
+- [x] 59. De link vanuit Kluis mailen
+- [x] 60. Link naar een lijst e-mailadressen, elk met een eigen code
+- [x] 61. Melding als iemand je gedeelde map gebruikt
+- [x] 62. Delen met een groep vanuit de bestandslijst
+- [x] 63. Maximum op unieke bezoekers
+- [x] 64. Link pauzeren in plaats van intrekken
+- [x] 65. Watermerk met de naam van de kijker op een PDF-preview
 
 ## Batch 6 - Samenwerken en bewerken
 

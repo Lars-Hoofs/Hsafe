@@ -21,6 +21,7 @@ import { purgeRoute, trashRoutes } from './routes/trash.js'
 import { versionRoutes } from './routes/versions.js'
 import { ophaalRoute, uitpakRoute } from './routes/binnenhalen.js'
 import { bulkRoutes } from './routes/bulk.js'
+import { deelbeheerRoutes, paginatelRoute, watermerkRoute } from './routes/deelbeheer.js'
 import { downloadRoute, downloadUrlRoute, zipRoute, zipUrlRoute } from './routes/downloads.js'
 import { nodeRoutes } from './routes/nodes.js'
 import { tagRoutes } from './routes/tags.js'
@@ -98,6 +99,9 @@ export async function buildApp(
     ...permissionRoutes,
     ...versionRoutes,
     ...shareRoutes,
+    ...deelbeheerRoutes,
+    watermerkRoute(storage),
+    paginatelRoute(storage),
     ...searchRoutes,
     ...terugvindenRoutes,
     thumbnailRoute(storage),

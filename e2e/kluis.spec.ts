@@ -289,6 +289,51 @@ test('binnenhalen: wachtrij, conflictkeuze en een zip uitpakken', async ({ page 
   await expect(tabel.getByRole('button', { name: 'plan.txt' })).toBeVisible()
 })
 
+test('delen: aanleverlink, pauzeren en het bezoeklog', async ({ page, context }) => {
+  await page.goto('/')
+  await page.getByLabel('E-mailadres').fill(BEHEERDER)
+  await page.getByLabel('Wachtwoord').fill(WACHTWOORD)
+  await page.getByRole('button', { name: 'Aanmelden' }).click()
+
+  page.once('dialog', (dialoog) => void dialoog.accept('Aanleveren'))
+  await page.getByRole('button', { name: 'Nieuwe map' }).click()
+
+  await page
+    .getByRole('table')
+    .getByRole('row', { name: /Aanleveren/ })
+    .getByRole('button', { name: 'Delen' })
+    .click()
+
+  const venster = page.getByRole('dialog')
+  await venster.getByLabel(/Alleen aanleveren/).check()
+  await venster.getByRole('button', { name: 'Link maken' }).click()
+
+  const veld = venster.locator('.melding input')
+  await expect(veld).toBeVisible()
+  const url = await veld.inputValue()
+
+  // De bezoeker ziet alleen een uploadveld, geen inhoud.
+  const bezoeker = await context.browser()!.newContext({ ignoreHTTPSErrors: true })
+  const bezoekPagina = await bezoeker.newPage()
+  await bezoekPagina.goto(url)
+  await expect(bezoekPagina.getByRole('heading', { name: 'Bestanden aanleveren' })).toBeVisible()
+  await expect(bezoekPagina.getByRole('button', { name: 'Downloaden' })).toHaveCount(0)
+
+  // Pauzeren sluit de link zonder hem weg te gooien.
+  await venster.getByRole('button', { name: 'Pauzeren' }).click()
+  await bezoekPagina.reload()
+  await expect(bezoekPagina.getByRole('heading', { name: 'Deze link doet het niet' })).toBeVisible()
+
+  await venster.getByRole('button', { name: 'Hervatten' }).click()
+  await bezoekPagina.reload()
+  await expect(bezoekPagina.getByRole('heading', { name: 'Bestanden aanleveren' })).toBeVisible()
+
+  // En het bezoek staat in het log.
+  await venster.getByRole('button', { name: 'Bezoeken' }).click()
+  await expect(venster.getByText(/verschillende bezoekers|bezoeker\)/)).toBeVisible()
+  await bezoeker.close()
+})
+
 test('beheer toont gebruikers en de audit log', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('E-mailadres').fill(BEHEERDER)

@@ -2351,3 +2351,52 @@ tr.sleepdoel td {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* ── Delen ───────────────────────────────────────────────────────────────── */
+
+.qr {
+  display: block;
+  margin-top: 12px;
+  width: 160px;
+  height: 160px;
+  border: 1px solid var(--lijn);
+  border-radius: var(--r-klein);
+  background: #fff;
+}
+
+.huislogo {
+  max-height: 30px;
+  max-width: 150px;
+  object-fit: contain;
+}
+
+.bezoeklog {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--lijn);
+}
+
+.bezoeklog h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+.bezoeklog table td {
+  padding: 5px 10px 5px 0;
+  border-bottom: 1px solid var(--lijn-zacht);
+  font-size: 12.5px;
+}
+
+.paginas {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+}
+
+.paginas img {
+  max-width: 100%;
+  border: 1px solid var(--lijn);
+  border-radius: var(--r-klein);
+  background: #fff;
+}

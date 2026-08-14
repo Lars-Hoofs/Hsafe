@@ -2,11 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 import * as tus from 'tus-js-client'
 import { api, ApiError, grootte } from '../api.js'
 
+type Huisstijl = { naam: string; kleur?: string; logo?: string | null }
+
 type Inhoud = {
   requiresPassword: boolean
   name?: string
   level?: 'viewer' | 'editor'
   allowUpload?: boolean
+  uploadOnly?: boolean
+  watermark?: boolean
   root?: { id: string; name: string; kind: 'folder' | 'file' }
   node?: { id: string; name: string; kind: 'folder' | 'file' }
   children?: { id: string; kind: 'folder' | 'file'; name: string; size: number | null }[]
@@ -18,19 +22,33 @@ type Inhoud = {
  * deze ene link zit.
  */
 export function Gedeeld() {
-  const token = location.pathname.replace(/^\/gedeeld\//, '')
+  // De link is /gedeeld/<slug>/<token> of /gedeeld/<token>. Het leesbare stuk
+  // doet niets; het token is het laatste deel.
+  const token = location.pathname.replace(/^\/gedeeld\//, '').split('/').filter(Boolean).pop() ?? ''
+  // Een ontvanger met een eigen code herkent zichzelf hiermee.
+  const code = new URLSearchParams(location.search).get('code')
   const [inhoud, setInhoud] = useState<Inhoud | null>(null)
   const [grant, setGrant] = useState<string | null>(null)
   const [nodeId, setNodeId] = useState<string | null>(null)
   const [password, setPassword] = useState('')
   const [bezig, setBezig] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [huisstijl, setHuisstijl] = useState<Huisstijl | null>(null)
+  const [geupload, setGeupload] = useState<string[]>([])
+
+  useEffect(() => {
+    void api
+      .get<{ huisstijl: Huisstijl | null }>('/api/huisstijl')
+      .then((antwoord) => setHuisstijl(antwoord.huisstijl))
+      .catch(() => setHuisstijl(null))
+  }, [])
 
   const laden = useCallback(
     async (huidigeGrant: string | null, huidigeNode: string | null) => {
       const vraag = new URLSearchParams()
       if (huidigeGrant) vraag.set('grant', huidigeGrant)
       if (huidigeNode) vraag.set('nodeId', huidigeNode)
+      if (code) vraag.set('code', code)
       try {
         setInhoud(await api.get<Inhoud>(`/api/public/${token}?${vraag}`))
         setError(null)
@@ -43,7 +61,7 @@ export function Gedeeld() {
         )
       }
     },
-    [token],
+    [token, code],
   )
 
   useEffect(() => {
@@ -68,6 +86,7 @@ export function Gedeeld() {
       const antwoord = await api.post<{ url: string }>(`/api/public/${token}/download`, {
         ...(grant ? { grant } : {}),
         ...(id ? { nodeId: id } : {}),
+        ...(code ? { code } : {}),
       })
       location.href = antwoord.url
     } catch (probleem) {
@@ -98,6 +117,7 @@ export function Gedeeld() {
         },
         onSuccess: () => {
           setBezig(null)
+          setGeupload((oud) => [...oud, bestand.name])
           void laden(grant, nodeId)
         },
       })
@@ -109,7 +129,7 @@ export function Gedeeld() {
     return (
       <div className="poort">
         <div className="poortkaart">
-          <span className="merk">K</span>
+          <Merk huisstijl={huisstijl} />
           <h1>Deze link doet het niet</h1>
           <p className="lead">{error}</p>
         </div>
@@ -123,7 +143,7 @@ export function Gedeeld() {
     return (
       <div className="poort">
         <div className="poortkaart">
-          <span className="merk">K</span>
+          <Merk huisstijl={huisstijl} />
           <h1>{inhoud.name}</h1>
           <p className="lead">Deze link is met een wachtwoord beveiligd.</p>
           {error && <p className="fout">{error}</p>}
@@ -146,12 +166,42 @@ export function Gedeeld() {
 
   const huidige = inhoud.node!
 
+  if (inhoud.uploadOnly) {
+    return (
+      <div className="poort" style={kleuren(huisstijl)}>
+        <div className="poortkaart">
+          <Merk huisstijl={huisstijl} />
+          <h1>Bestanden aanleveren</h1>
+          <p className="lead">
+            Je kunt hier bestanden achterlaten voor {huisstijl?.naam || 'de ontvanger'}. Wat er al
+            staat is niet zichtbaar, ook niet wat je zelf hebt geupload.
+          </p>
+          {error && <p className="fout">{error}</p>}
+          <label className="veld">
+            <span>Kies je bestanden</span>
+            <input
+              type="file"
+              multiple
+              onChange={(e) => e.target.files && uploaden(e.target.files)}
+            />
+          </label>
+          {bezig && <p className="melding">Bezig met {bezig}</p>}
+          {geupload.length > 0 && (
+            <p className="melding">
+              Aangeleverd: {geupload.join(', ')}. Dank je wel.
+            </p>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <>
       <header className="balk">
-        <span className="merk">K</span>
+        <Merk huisstijl={huisstijl} />
         <span className="streep">/</span>
-        <span className="kruimel">gedeeld met je</span>
+        <span className="kruimel">{huisstijl?.naam || 'gedeeld met je'}</span>
       </header>
 
       <main className="vlak" style={{ height: 'calc(100% - 52px)' }}>
@@ -169,7 +219,9 @@ export function Gedeeld() {
           </button>
         )}
 
-        {huidige.kind === 'file' ? (
+        {huidige.kind === 'file' && inhoud.watermark ? (
+          <Paginas token={token} grant={grant} />
+        ) : huidige.kind === 'file' ? (
           <p>
             <button className="knop donker" onClick={() => void download()}>
               Downloaden
@@ -212,5 +264,51 @@ export function Gedeeld() {
         )}
       </main>
     </>
+  )
+}
+
+/** Het merk boven de deelpagina: het logo van de eigenaar, of anders de K. */
+function Merk({ huisstijl }: { huisstijl: Huisstijl | null }) {
+  if (huisstijl?.logo) return <img className="huislogo" src={huisstijl.logo} alt={huisstijl.naam} />
+  return <span className="merk">{huisstijl?.naam?.[0]?.toUpperCase() || 'K'}</span>
+}
+
+/** De accentkleur van de eigenaar, als hij er een heeft gekozen. */
+function kleuren(huisstijl: Huisstijl | null) {
+  return huisstijl?.kleur ? ({ '--donker': huisstijl.kleur } as React.CSSProperties) : undefined
+}
+
+/**
+ * Een pdf met watermerk, pagina voor pagina als afbeelding. De server rendert
+ * ze; in de browser komt geen pdf terecht die je zo weer kunt doorsturen.
+ */
+function Paginas({ token, grant }: { token: string; grant: string | null }) {
+  const [aantal, setAantal] = useState(0)
+  const [fout, setFout] = useState<string | null>(null)
+
+  useEffect(() => {
+    const vraag = grant ? `?grant=${encodeURIComponent(grant)}` : ''
+    void api
+      .get<{ pages: number }>(`/api/public/${token}/paginas${vraag}`)
+      .then((antwoord) => setAantal(antwoord.pages))
+      .catch(() => setFout('De pagina\'s konden niet geladen worden'))
+  }, [token, grant])
+
+  if (fout) return <p className="fout">{fout}</p>
+
+  return (
+    <div className="paginas">
+      <p className="uitleg">
+        Dit document is met een watermerk gedeeld en is daarom niet te downloaden.
+      </p>
+      {Array.from({ length: aantal }, (_, index) => (
+        <img
+          key={index}
+          src={`/api/public/${token}/pagina/${index + 1}${grant ? `?grant=${encodeURIComponent(grant)}` : ''}`}
+          alt={`Pagina ${index + 1}`}
+          loading="lazy"
+        />
+      ))}
+    </div>
   )
 }
