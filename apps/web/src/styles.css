@@ -22,16 +22,21 @@
   --grijs-licht: #9aa0a6;
 
   --blauw: #2563eb;
-  --groen: #10a37f;
+  --groen: #17864a;
   --donker: #16181c;
 
-  --tegel-blauw: #e7f0fd;
-  --tegel-groen: #e4f6ea;
-  --tegel-roze: #fdeaf1;
-  --tegel-amber: #fdf1e3;
+  --tegel-blauw: #e3edfd;
+  --tegel-groen: #e0f3e6;
+  --tegel-roze: #fce4ee;
+  --tegel-amber: #fdeddb;
 
-  --chip: #eaf1fe;
-  --chip-inkt: #1f4fd8;
+  --op-blauw: #1a6fe0;
+  --op-groen: #17864a;
+  --op-roze: #d33472;
+  --op-amber: #d97706;
+
+  --chip: #e3edfd;
+  --chip-inkt: #1a56c4;
 
   --r-kaart: 12px;
   --r-klein: 8px;
@@ -547,22 +552,22 @@ button {
 
 .icoontegel.blauw {
   background: var(--tegel-blauw);
-  color: #2b6cb0;
+  color: var(--op-blauw);
 }
 
 .icoontegel.groen {
   background: var(--tegel-groen);
-  color: #1c7a4f;
+  color: var(--op-groen);
 }
 
 .icoontegel.roze {
   background: var(--tegel-roze);
-  color: #b83b6b;
+  color: var(--op-roze);
 }
 
 .icoontegel.amber {
   background: var(--tegel-amber);
-  color: #a86423;
+  color: var(--op-amber);
 }
 
 .tegel h3 {

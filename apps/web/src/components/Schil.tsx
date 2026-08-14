@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, grootte, type Ruimte, type User } from '../api.js'
 import {
+  DuoOpslag,
   IcoonAlleBestanden,
   IcoonDelen,
   IcoonGebruikers,
@@ -170,7 +171,7 @@ export function Schil({ user, actief, kruimel, zoekterm, onZoek, children }: Pro
             <div className="onderkaart">
               <div className="kop">
                 <span className="icoontegel groen" style={{ width: 26, height: 26, margin: 0 }}>
-                  <IcoonKluis size={15} />
+                  <DuoOpslag size={16} />
                 </span>
                 Opslag
               </div>

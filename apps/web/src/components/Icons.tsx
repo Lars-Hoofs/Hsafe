@@ -183,3 +183,111 @@ export const IcoonSluiten = (p: P) => (
     <path d="m7 7 10 10M17 7 7 17" />
   </Icoon>
 )
+
+/**
+ * Tegel-iconen: tweekleurig en verzadigd, zoals in de referentie.
+ *
+ * Een gevulde massa in dezelfde kleur op lage dekking, met daaroverheen een
+ * stevige lijn op volle kleur. Beide uit `currentColor`, zodat de tegel alleen
+ * zijn kleur hoeft te zetten. Dit zijn nadrukkelijk andere iconen dan die in de
+ * zijbalk: daar is dun en grijs juist goed, hier zou dat verdwijnen tegen de
+ * pastelachtergrond.
+ */
+function Duo({ size = 20, children, ...rest }: SVGProps<SVGSVGElement> & { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...rest}
+    >
+      {children}
+    </svg>
+  )
+}
+
+const massa = { fill: 'currentColor', stroke: 'none', opacity: 0.22 } as const
+
+export const DuoUpload = (p: P) => (
+  <Duo {...p}>
+    <path {...massa} d="M4 14h16v4.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z" />
+    <path d="M12 15.5V3.5M8 7l4-3.5L16 7" />
+    <path d="M4 14v4.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V14" />
+  </Duo>
+)
+
+export const DuoNieuweMap = (p: P) => (
+  <Duo {...p}>
+    <path
+      {...massa}
+      d="M3 8.5A1.5 1.5 0 0 1 4.5 7h4L10.5 9.5h9A1.5 1.5 0 0 1 21 11v6.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"
+    />
+    <path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h4l2 2.5h9a1.5 1.5 0 0 1 1.5 1.5v6.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" />
+    <path d="M9.5 14h5M12 11.5v5" />
+  </Duo>
+)
+
+export const DuoDelen = (p: P) => (
+  <Duo {...p}>
+    <circle {...massa} cx="18" cy="6" r="3" />
+    <circle {...massa} cx="6" cy="12" r="3" />
+    <circle {...massa} cx="18" cy="18" r="3" />
+    <circle cx="18" cy="6" r="3" />
+    <circle cx="6" cy="12" r="3" />
+    <circle cx="18" cy="18" r="3" />
+    <path d="m8.7 10.6 6.6-3.3M8.7 13.4l6.6 3.3" />
+  </Duo>
+)
+
+export const DuoSleutel = (p: P) => (
+  <Duo {...p}>
+    <circle {...massa} cx="7.5" cy="16" r="4" />
+    <circle cx="7.5" cy="16" r="4" />
+    <path d="m10.6 13.2 8.4-8.4M16.4 7.4l2.2 2.2M13.8 10l2.2 2.2" />
+  </Duo>
+)
+
+export const DuoMap = (p: P) => (
+  <Duo {...p}>
+    <path
+      {...massa}
+      d="M3 8.5A1.5 1.5 0 0 1 4.5 7h4l2 2.5h9a1.5 1.5 0 0 1 1.5 1.5v6.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"
+    />
+    <path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h4l2 2.5h9a1.5 1.5 0 0 1 1.5 1.5v6.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" />
+  </Duo>
+)
+
+export const DuoBestand = (p: P) => (
+  <Duo {...p}>
+    <path
+      {...massa}
+      d="M14 3H7a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5V7.5z"
+    />
+    <path d="M14 3H7a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5V7.5z" />
+    <path d="M14 3v4.5h4.5" />
+  </Duo>
+)
+
+/** De cilinder uit de referentie, daar gebruikt voor opslag. */
+export const DuoOpslag = (p: P) => (
+  <Duo {...p}>
+    <path {...massa} d="M5 6.5c0 1.7 3.1 3 7 3s7-1.3 7-3v11c0 1.7-3.1 3-7 3s-7-1.3-7-3z" />
+    <ellipse cx="12" cy="6.5" rx="7" ry="3" />
+    <path d="M5 6.5v11c0 1.7 3.1 3 7 3s7-1.3 7-3v-11" />
+    <path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" />
+  </Duo>
+)
+
+export const DuoSchild = (p: P) => (
+  <Duo {...p}>
+    <path {...massa} d="M12 3 5 5.7v5.6c0 4.1 2.9 7.8 7 9.2 4.1-1.4 7-5.1 7-9.2V5.7z" />
+    <path d="M12 3 5 5.7v5.6c0 4.1 2.9 7.8 7 9.2 4.1-1.4 7-5.1 7-9.2V5.7z" />
+    <path d="m9.2 12 2 2 3.6-3.8" />
+  </Duo>
+)

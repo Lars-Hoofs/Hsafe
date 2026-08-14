@@ -15,14 +15,19 @@ import {
 import { Dialog } from '../components/Dialog.js'
 import { Schil } from '../components/Schil.js'
 import {
+  DuoBestand,
+  DuoDelen,
+  DuoMap,
+  DuoNieuweMap,
+  DuoOpslag,
+  DuoSchild,
+  DuoSleutel,
+  DuoUpload,
   IcoonBestand,
-  IcoonDelen,
   IcoonInfo,
-  IcoonKluis,
   IcoonMap,
   IcoonNieuweMap,
   IcoonPijlRechts,
-  IcoonSleutel,
   IcoonUpload,
 } from '../components/Icons.js'
 import { Delen } from './Delen.js'
@@ -366,7 +371,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
             <button className="tegel" onClick={() => bestandKiezer.current?.click()}>
               <IcoonPijlRechts size={15} className="pijl" />
               <span className="icoontegel blauw">
-                <IcoonUpload size={18} />
+                <DuoUpload size={20} />
               </span>
               <h3>Bestanden toevoegen</h3>
               <p>Slepen kan ook. Een onderbroken upload gaat verder waar hij bleef.</p>
@@ -374,7 +379,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
             <button className="tegel" onClick={nieuweMap}>
               <IcoonPijlRechts size={15} className="pijl" />
               <span className="icoontegel groen">
-                <IcoonNieuweMap size={18} />
+                <DuoNieuweMap size={20} />
               </span>
               <h3>Map maken</h3>
               <p>Rechten op een map gelden voor alles wat eronder staat.</p>
@@ -399,7 +404,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
             >
               <IcoonPijlRechts size={15} className="pijl" />
               <span className="icoontegel roze">
-                <IcoonDelen size={18} />
+                <DuoDelen size={20} />
               </span>
               <h3>Deze map delen</h3>
               <p>Een link met wachtwoord, vervaldatum en een limiet op downloads.</p>
@@ -407,7 +412,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
             <a className="tegel" href="/instellingen">
               <IcoonPijlRechts size={15} className="pijl" />
               <span className="icoontegel amber">
-                <IcoonSleutel size={18} />
+                <DuoSleutel size={20} />
               </span>
               <h3>Koppelen met je verkenner</h3>
               <p>Via WebDAV werken Verkenner, Cyberduck en rclone rechtstreeks.</p>
@@ -421,7 +426,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
           <div className="strook">
             <div>
               <span className="icoontegel blauw" style={{ margin: 0 }}>
-                <IcoonMap size={18} />
+                <DuoMap size={20} />
               </span>
               <div>
                 <div className="label">Mappen</div>
@@ -430,7 +435,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
             </div>
             <div>
               <span className="icoontegel groen" style={{ margin: 0 }}>
-                <IcoonBestand size={18} />
+                <DuoBestand size={20} />
               </span>
               <div>
                 <div className="label">Bestanden</div>
@@ -439,7 +444,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
             </div>
             <div>
               <span className="icoontegel amber" style={{ margin: 0 }}>
-                <IcoonKluis size={18} />
+                <DuoOpslag size={20} />
               </span>
               <div>
                 <div className="label">
@@ -450,7 +455,7 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
             </div>
             <div>
               <span className="icoontegel roze" style={{ margin: 0 }}>
-                <IcoonDelen size={18} />
+                <DuoSchild size={20} />
               </span>
               <div>
                 <div className="label">Jouw recht</div>
