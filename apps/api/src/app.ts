@@ -19,6 +19,7 @@ import { shareRoutes } from './routes/shares.js'
 import { totpRoutes } from './routes/totp.js'
 import { purgeRoute, trashRoutes } from './routes/trash.js'
 import { versionRoutes } from './routes/versions.js'
+import { ophaalRoute, uitpakRoute } from './routes/binnenhalen.js'
 import { bulkRoutes } from './routes/bulk.js'
 import { downloadRoute, downloadUrlRoute, zipRoute, zipUrlRoute } from './routes/downloads.js'
 import { nodeRoutes } from './routes/nodes.js'
@@ -91,6 +92,8 @@ export async function buildApp(
     ...adminRoutes,
     ...nodeRoutes,
     ...bulkRoutes,
+    ophaalRoute(storage),
+    uitpakRoute(storage),
     ...tagRoutes,
     ...permissionRoutes,
     ...versionRoutes,

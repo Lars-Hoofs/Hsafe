@@ -1,6 +1,5 @@
 import { applyPattern } from '@kluis/shared'
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
-import * as tus from 'tus-js-client'
 import {
   alsEntry,
   api,
@@ -26,6 +25,8 @@ import { Palet } from '../components/Palet.js'
 import { Raster } from '../components/Raster.js'
 import { Schil } from '../components/Schil.js'
 import { useSelectie } from '../components/selectie.js'
+import { useUploads, type BijConflict } from '../components/uploads.js'
+import { Wachtrij } from '../components/Wachtrij.js'
 import { Sleepkader } from '../components/Sleepkader.js'
 import { Uiterlijk } from '../components/Uiterlijk.js'
 import { sorteer, useWeergave, KOLOMMEN, type Kolom } from '../components/weergave.js'
@@ -41,6 +42,7 @@ import {
   DuoSleutel,
   DuoUpload,
   IcoonBestand,
+  IcoonDownload,
   IcoonInfo,
   IcoonMap,
   IcoonNieuweMap,
@@ -64,6 +66,7 @@ type Dialoog =
   | { soort: 'labels' }
   | { soort: 'uiterlijk'; entry: Entry }
   | { soort: 'snelkoppeling' }
+  | { soort: 'vanurl' }
   | null
 
 /** /f/<id> in de adresbalk, en alles anders betekent de hoofdmap. */
@@ -79,10 +82,10 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
   const [zoekterm, setZoekterm] = useState('')
   const [treffers, setTreffers] = useState<SearchResult[] | null>(null)
   const [fout, setFout] = useState<string | null>(null)
-  const [bezig, setBezig] = useState<string | null>(null)
   const [sleept, setSleept] = useState(false)
   const [dialoog, setDialoog] = useState<Dialoog>(null)
   const [officeAan, setOfficeAan] = useState(false)
+  const [maxBytes, setMaxBytes] = useState<number | null>(null)
   const [bandWeg, setBandWeg] = useState(() => localStorage.getItem(BAND_WEG) === 'ja')
   const [melding, setMelding] = useState<string | null>(null)
   const [detail, setDetail] = useState<Entry | null>(null)
@@ -90,6 +93,8 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
   const [palet, setPalet] = useState(false)
   const [gepind, setGepind] = useState<Set<string>>(new Set())
   const [cursor, setCursor] = useState(0)
+  const [sleepDoel, setSleepDoel] = useState<string | null>(null)
+  const [conflictKeuze, setConflictKeuze] = useState<BijConflict>('versie')
   const bestandKiezer = useRef<HTMLInputElement>(null)
   const mapKiezer = useRef<HTMLInputElement>(null)
   const tabelRef = useRef<HTMLElement>(null)
@@ -107,8 +112,11 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
 
   useEffect(() => {
     void api
-      .get<{ office: boolean }>('/api/features')
-      .then((antwoord) => setOfficeAan(antwoord.office))
+      .get<{ office: boolean; maxUploadBytes: number }>('/api/features')
+      .then((antwoord) => {
+        setOfficeAan(antwoord.office)
+        setMaxBytes(antwoord.maxUploadBytes)
+      })
       .catch(() => setOfficeAan(false))
   }, [])
 
@@ -225,14 +233,40 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
     setDialoog({ soort: 'voorbeeld', entry, url })
   }
 
+  const {
+    taken,
+    start: startUploads,
+    pauzeer,
+    hervat,
+    staak,
+    ruimOp,
+    onderbroken,
+    vergeetOnderbroken,
+  } = useUploads(() => void laden(folderId))
+
   const uploaden = useCallback(
-    (bestanden: FileList | File[]) => {
-      const lijst = [...bestanden]
+    (bestanden: FileList | File[], doel = folderId) => {
+      let lijst = [...bestanden]
       if (!lijst.length) return
+
+      // Wat toch geweigerd zou worden houden we hier tegen, zodat er geen uur
+      // uploaden in gaat zitten dat op een 413 eindigt.
+      if (maxBytes) {
+        const teGroot = lijst.filter((bestand) => bestand.size > maxBytes)
+        if (teGroot.length) {
+          lijst = lijst.filter((bestand) => bestand.size <= maxBytes)
+          setMelding(
+            `${teGroot.length === 1 ? teGroot[0]!.name : `${teGroot.length} bestanden`} ` +
+              `${teGroot.length === 1 ? 'is' : 'zijn'} groter dan de limiet van ${grootte(maxBytes)} en ` +
+              `${teGroot.length === 1 ? 'wordt' : 'worden'} niet geupload.`,
+          )
+        }
+        if (!lijst.length) return
+      }
 
       // Een mapupload levert bestanden met een relatief pad; die mappen maken we
       // aan voordat het bestand erin gaat.
-      const mapVoorPad = new Map<string, Promise<string>>([['', Promise.resolve(folderId)]])
+      const mapVoorPad = new Map<string, Promise<string>>([['', Promise.resolve(doel)]])
       const zorgVoorMap = (pad: string): Promise<string> => {
         const bestaand = mapVoorPad.get(pad)
         if (bestaand) return bestaand
@@ -258,58 +292,42 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
         return gemaakt
       }
 
-      let klaar = 0
-      const volgende = async (index: number) => {
-        const bestand = lijst[index]
-        if (!bestand) {
-          setBezig(null)
-          await laden(folderId)
-          return
-        }
-
-        setBezig(`${bestand.name} (${klaar + 1} van ${lijst.length})`)
-        const relatief =
-          (bestand as File & { webkitRelativePath?: string }).webkitRelativePath ?? ''
-        const map = relatief.includes('/') ? relatief.slice(0, relatief.lastIndexOf('/')) : ''
-
-        let doelId: string
-        try {
-          doelId = await zorgVoorMap(map)
-        } catch (probleem) {
-          setFout(probleem instanceof Error ? probleem.message : 'Map aanmaken mislukt')
-          setBezig(null)
-          return
-        }
-
-        const upload = new tus.Upload(bestand, {
-          endpoint: '/api/uploads',
-          retryDelays: [0, 1000, 3000, 5000],
-          metadata: {
-            parentId: doelId,
-            filename: bestand.name,
-            filetype: bestand.type || 'application/octet-stream',
-          },
-          onError: (probleem) => {
-            setFout(`Uploaden van ${bestand.name} mislukt: ${probleem.message}`)
-            setBezig(null)
-          },
-          onSuccess: () => {
-            klaar++
-            void volgende(index + 1)
-          },
-        })
-        upload.start()
-      }
-
-      void volgende(0)
+      void Promise.all(
+        lijst.map(async (bestand) => {
+          const relatief =
+            (bestand as File & { webkitRelativePath?: string }).webkitRelativePath ?? ''
+          const map = relatief.includes('/') ? relatief.slice(0, relatief.lastIndexOf('/')) : ''
+          return { bestand, doelId: await zorgVoorMap(map) }
+        }),
+      )
+        .then((klaar) => startUploads(klaar, conflictKeuze))
+        .catch((probleem: Error) => setFout(probleem.message))
     },
-    [folderId, laden],
+    [folderId, conflictKeuze, maxBytes, startUploads],
   )
 
-  function loslaten(event: DragEvent) {
+  // Plakken uit het klembord: een schermafdruk of een gekopieerd bestand komt
+  // zo binnen zonder eerst opgeslagen te hoeven worden.
+  useEffect(() => {
+    const plakken = (event: ClipboardEvent) => {
+      const doel = event.target as HTMLElement | null
+      if (doel?.tagName === 'INPUT' || doel?.tagName === 'TEXTAREA') return
+
+      const bestanden = [...(event.clipboardData?.files ?? [])]
+      if (!bestanden.length || !mag('editor')) return
+      event.preventDefault()
+      uploaden(bestanden)
+    }
+    addEventListener('paste', plakken)
+    return () => removeEventListener('paste', plakken)
+  })
+
+  function loslaten(event: DragEvent, doelId?: string) {
     event.preventDefault()
+    event.stopPropagation()
     setSleept(false)
-    if (mag('editor')) uploaden(event.dataTransfer.files)
+    setSleepDoel(null)
+    if (mag('editor')) uploaden(event.dataTransfer.files, doelId ?? folderId)
   }
 
   const kinderen = folder?.children ?? []
@@ -574,6 +592,22 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
                   <IcoonMap size={16} />
                   Map uploaden
                 </button>
+                <button className="knop" onClick={() => setDialoog({ soort: 'vanurl' })}>
+                  <IcoonDownload size={16} />
+                  Van een URL
+                </button>
+                <label className="conflictkeuze">
+                  Bestaat al
+                  <select
+                    value={conflictKeuze}
+                    aria-label="Als het bestand al bestaat"
+                    onChange={(e) => setConflictKeuze(e.target.value as BijConflict)}
+                  >
+                    <option value="versie">nieuwe versie</option>
+                    <option value="hernoemen">ernaast zetten</option>
+                    <option value="overslaan">overslaan</option>
+                  </select>
+                </label>
               </div>
             )}
           </div>
@@ -739,7 +773,6 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
           <header>
             <h2>{treffers ? 'Gevonden' : 'Inhoud'}</h2>
             <span className="rek" />
-            {bezig && <span className="bol aan">Uploaden: {bezig}</span>}
             {!treffers && <Weergavebalk voorkeur={voorkeur} zet={zetWeergave} />}
           </header>
 
@@ -811,9 +844,21 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
                     className={[
                       gekozen.has(entry.id) ? 'gekozen' : '',
                       index === cursor ? 'onder-cursor' : '',
+                      sleepDoel === entry.id ? 'sleepdoel' : '',
                     ]
                       .filter(Boolean)
                       .join(' ')}
+                    onDragOver={
+                      entry.kind === 'folder'
+                        ? (e) => {
+                            e.preventDefault()
+                            e.stopPropagation()
+                            setSleepDoel(entry.id)
+                          }
+                        : undefined
+                    }
+                    onDragLeave={entry.kind === 'folder' ? () => setSleepDoel(null) : undefined}
+                    onDrop={entry.kind === 'folder' ? (e) => loslaten(e, entry.id) : undefined}
                   >
                     <td className="vink">
                       <input
@@ -842,6 +887,12 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
                           <span className="merkje-grijs">naar {entry.target.name}</span>
                         )}
                       </button>
+                      {entry.state === 'bezig' && (
+                        <span className="merkje-grijs" title="Voorbeeld en zoekindex worden gemaakt">
+                          verwerken
+                        </span>
+                      )}
+                      {entry.state === 'besmet' && <span className="merkje-rood">besmet</span>}
                       {treffers?.[index]?.fragment && (
                         <Fragment tekst={treffers[index]!.fragment!} />
                       )}
@@ -876,6 +927,16 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
                       <button className="tekstknop" onClick={() => setDetail(entry)}>
                         Details
                       </button>
+                      {entry.kind === 'file' && /\.zip$/i.test(entry.name) && mag('editor') && (
+                        <button
+                          className="tekstknop"
+                          onClick={() =>
+                            void probeer(() => api.post(`/api/nodes/${entry.id}/uitpakken`))
+                          }
+                        >
+                          Uitpakken
+                        </button>
+                      )}
                       {entry.kind === 'file' && (
                         <>
                           <button className="tekstknop" onClick={() => void download(entry)}>
@@ -954,6 +1015,19 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
 
         {detail && <Detail entry={detail} onSluit={() => setDetail(null)} />}
       </div>
+
+      <Wachtrij taken={taken} pauzeer={pauzeer} hervat={hervat} staak={staak} ruimOp={ruimOp} />
+
+      {onderbroken.length > 0 && (
+        <p className="melding">
+          Er stonden nog {onderbroken.length} uploads open toen je wegging
+          {onderbroken.length <= 3 ? ` (${onderbroken.map((o) => o.naam).join(', ')})` : ''}. Kies
+          ze opnieuw en ze gaan verder waar ze bleven.
+          <button className="tekstknop" onClick={vergeetOnderbroken}>
+            Sluiten
+          </button>
+        </p>
+      )}
 
       <p className="voetnoot" style={{ margin: '18px 0 0' }}>
         Aangemeld als {user.displayName}.{' '}
@@ -1063,6 +1137,19 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
         />
       )}
 
+      {dialoog?.soort === 'vanurl' && (
+        <Dialog title="Ophalen van een URL" onClose={() => setDialoog(null)}>
+          <VanUrl
+            folderId={folderId}
+            onKlaar={(naam) => {
+              setDialoog(null)
+              setMelding(`${naam} is opgehaald.`)
+              void laden(folderId)
+            }}
+          />
+        </Dialog>
+      )}
+
       {dialoog?.soort === 'snelkoppeling' && (
         <Dialog title="Snelkoppeling maken" onClose={() => setDialoog(null)}>
           <Mapkiezer
@@ -1153,6 +1240,54 @@ function Patroon({ namen, onHernoem }: { namen: string[]; onHernoem: (patroon: s
 
       <button className="knop donker" onClick={() => onHernoem(patroon)}>
         Hernoemen
+      </button>
+    </div>
+  )
+}
+
+/** Een bestand ophalen dat de gebruiker alleen als adres heeft. */
+function VanUrl({ folderId, onKlaar }: { folderId: string; onKlaar: (naam: string) => void }) {
+  const [url, setUrl] = useState('')
+  const [naam, setNaam] = useState('')
+  const [bezig, setBezig] = useState(false)
+  const [fout, setFout] = useState<string | null>(null)
+
+  async function haal() {
+    setBezig(true)
+    setFout(null)
+    try {
+      const antwoord = await api.post<{ node: { name: string } }>(
+        `/api/nodes/${folderId}/ophalen`,
+        { url, ...(naam ? { name: naam } : {}) },
+      )
+      onKlaar(antwoord.node.name)
+    } catch (probleem) {
+      setFout(probleem instanceof ApiError ? probleem.message : 'Ophalen mislukt')
+    } finally {
+      setBezig(false)
+    }
+  }
+
+  return (
+    <div>
+      {fout && <p className="fout">{fout}</p>}
+      <p className="uitleg">
+        De server haalt het bestand zelf op. Alleen https, en alleen adressen buiten dit netwerk.
+      </p>
+      <label className="veld">
+        <span>Adres</span>
+        <input
+          value={url}
+          placeholder="https://voorbeeld.nl/rapport.pdf"
+          onChange={(e) => setUrl(e.target.value)}
+        />
+      </label>
+      <label className="veld">
+        <span>Naam (leeg laten om die van de server te gebruiken)</span>
+        <input value={naam} onChange={(e) => setNaam(e.target.value)} />
+      </label>
+      <button className="knop donker" disabled={!url || bezig} onClick={() => void haal()}>
+        {bezig ? 'Bezig met ophalen' : 'Ophalen'}
       </button>
     </div>
   )

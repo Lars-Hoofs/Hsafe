@@ -26,6 +26,13 @@ export type Listing = {
   /** Of er een voorbeeldplaatje klaarstaat, zodat het raster geen 404's ophaalt. */
   hasThumbnail: boolean
   /**
+   * Wat de worker nog met dit bestand moet doen. 'klaar' als de virusscan en de
+   * zoekindex allebei achter de rug zijn, anders 'bezig'; 'besmet' als de scan
+   * iets vond. Zonder dit lijkt een net geupload bestand stuk: geen voorbeeld,
+   * niet te vinden, en nergens staat waarom.
+   */
+  state: 'klaar' | 'bezig' | 'besmet' | null
+  /**
    * Bij een snelkoppeling: waar hij naartoe wijst. De snelkoppeling geeft geen
    * rechten; of je er mag komen blijkt pas als je hem volgt.
    */
@@ -64,6 +71,8 @@ export async function listChildren(
     icon: string | null
     has_folders: boolean
     has_thumbnail: boolean
+    scan_status: 'skipped' | 'pending' | 'clean' | 'infected' | null
+    indexed_at: Date | null
     target_id: string | null
     target_kind: 'folder' | 'file' | null
     target_name: string | null
@@ -98,6 +107,7 @@ export async function listChildren(
     )
     SELECT n.id, n.kind, n.name, v.size::text AS size, v.mime, n.updated_at,
            coalesce(v.has_thumbnail, false) AS has_thumbnail,
+           v.scan_status, v.indexed_at,
            own.level AS own_level,
            (r.id IS NOT NULL) AS passthrough,
            (SELECT jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'color', t.color)
@@ -138,6 +148,14 @@ export async function listChildren(
       icon: row.icon,
       hasFolders: row.has_folders,
       hasThumbnail: row.has_thumbnail,
+      state:
+        row.kind !== 'file'
+          ? null
+          : row.scan_status === 'infected'
+            ? 'besmet'
+            : row.scan_status === 'pending' || row.indexed_at === null
+              ? 'bezig'
+              : 'klaar',
       target:
         row.target_id && row.target_kind && row.target_name
           ? { id: row.target_id, kind: row.target_kind, name: row.target_name }

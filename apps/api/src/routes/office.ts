@@ -205,6 +205,9 @@ export const featuresRoute = defineRoute({
       office: Boolean(app.config.ONLYOFFICE_URL),
       webdav: true,
       virusscan: Boolean(app.config.CLAMAV_HOST),
+      // Zodat de browser een te groot bestand kan tegenhouden voordat er een
+      // uur uploaden in gaat zitten dat toch op een 413 eindigt.
+      maxUploadBytes: app.config.MAX_UPLOAD_BYTES,
     }
   },
 })

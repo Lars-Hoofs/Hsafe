@@ -2250,6 +2250,87 @@ tr.onder-cursor td:first-child {
   font-weight: 500;
 }
 
+/* ── Uploaden ────────────────────────────────────────────────────────────── */
+
+.wachtrij {
+  margin-top: 16px;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--lijn);
+  border-radius: var(--r-kaart);
+  background: var(--kaart);
+}
+
+.wachtrij header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.wachtrij h3 {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.wachtrij ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wachtrij li + li {
+  margin-top: 10px;
+}
+
+.wachtrij .regel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 5px;
+  font-size: 13px;
+}
+
+.wachtrij .naam {
+  font-weight: 500;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wachtrij .balkje span.mis {
+  background: #b04545;
+}
+
+.conflictkeuze {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--grijs);
+  font-size: 13px;
+}
+
+.conflictkeuze select {
+  width: auto;
+  height: 32px;
+  font-size: 13px;
+}
+
+tr.sleepdoel td {
+  background: #e7f3ec;
+  box-shadow: inset 0 0 0 1px var(--groen);
+}
+
+.merkje-rood {
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #fdf0f0;
+  color: #8c2f2f;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
 @media (max-width: 1200px) {
   .werkgebied.met-detail {
     grid-template-columns: minmax(0, 1fr);

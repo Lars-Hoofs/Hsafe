@@ -61,16 +61,16 @@ draaiende stack werkt, niet alleen tegen een test met verzonnen data.
 
 ## Batch 4 - Binnenhalen
 
-- [ ] 43. Een hele map uploaden met de structuur erin
-- [ ] 44. Slepen op een maprij in de lijst
-- [ ] 45. Uploadwachtrij met voortgang, pauzeren en hervatten
-- [ ] 46. Hervatten nadat de browser dicht is geweest
-- [ ] 47. Naamconflict: vervangen, als nieuwe versie, of hernoemen
-- [ ] 48. Plakken vanuit het klembord
-- [ ] 49. Uploaden vanaf een URL die de server ophaalt
-- [ ] 50. Een geuploade zip serverkant uitpakken
-- [ ] 51. Vooraf waarschuwen bij geweigerde bestandstypen
-- [ ] 52. Zichtbare nabewerking: thumbnail, index, virusscan
+- [x] 43. Een hele map uploaden met de structuur erin
+- [x] 44. Slepen op een maprij in de lijst
+- [x] 45. Uploadwachtrij met voortgang, pauzeren en hervatten
+- [x] 46. Hervatten nadat de browser dicht is geweest
+- [x] 47. Naamconflict: vervangen, als nieuwe versie, of hernoemen
+- [x] 48. Plakken vanuit het klembord
+- [x] 49. Uploaden vanaf een URL die de server ophaalt
+- [x] 50. Een geuploade zip serverkant uitpakken
+- [x] 51. Vooraf waarschuwen bij geweigerde bestandstypen
+- [x] 52. Zichtbare nabewerking: thumbnail, index, virusscan
 
 ## Batch 5 - Delen
 

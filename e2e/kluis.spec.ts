@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { zipSync } from 'fflate'
 
 /**
  * Loopt de weg door die een organisatie op de eerste dag aflegt: beheerder
@@ -240,6 +241,52 @@ test('terugvinden: palet, favoriet, snelkoppeling en zoekfilter', async ({ page 
 
   await page.getByLabel('Soort').selectOption('folder')
   await expect(page.getByText('Niets gevonden.')).toBeVisible()
+})
+
+test('binnenhalen: wachtrij, conflictkeuze en een zip uitpakken', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('E-mailadres').fill(BEHEERDER)
+  await page.getByLabel('Wachtwoord').fill(WACHTWOORD)
+  await page.getByRole('button', { name: 'Aanmelden' }).click()
+
+  page.once('dialog', (dialoog) => void dialoog.accept('Binnen'))
+  await page.getByRole('button', { name: 'Nieuwe map' }).click()
+  const tabel = page.getByRole('table')
+  await tabel.getByRole('button', { name: 'Binnen', exact: true }).click()
+
+  const kiezen = async (naam: string, inhoud: string) => {
+    await page.getByRole('button', { name: 'Bestanden', exact: true }).click()
+    await page
+      .locator('input[type=file]')
+      .first()
+      .setInputFiles({ name: naam, mimeType: 'text/plain', buffer: Buffer.from(inhoud) })
+  }
+
+  await kiezen('nota.txt', 'eerste ronde')
+  await expect(page.getByLabel('Uploads')).toContainText('nota.txt')
+  await expect(tabel.getByRole('button', { name: 'nota.txt' })).toBeVisible()
+
+  // Met de keuze op ernaast zetten komt er een tweede bij in plaats van een
+  // nieuwe versie van dezelfde.
+  await page.getByLabel('Als het bestand al bestaat').selectOption('hernoemen')
+  await kiezen('nota.txt', 'tweede ronde')
+  await expect(tabel.getByRole('button', { name: 'nota (2).txt' })).toBeVisible()
+
+  // Een zip uitpakken levert een map met de inhoud erin.
+  const zip = Buffer.from(
+    zipSync({ 'plan.txt': new TextEncoder().encode('het plan') }),
+  )
+  await page.getByRole('button', { name: 'Bestanden', exact: true }).click()
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({ name: 'bundel.zip', mimeType: 'application/zip', buffer: zip })
+  await expect(tabel.getByRole('button', { name: 'bundel.zip' })).toBeVisible()
+
+  await tabel.getByRole('row', { name: /bundel\.zip/ }).getByRole('button', { name: 'Uitpakken' }).click()
+  await expect(tabel.getByRole('button', { name: 'bundel', exact: true })).toBeVisible()
+  await tabel.getByRole('button', { name: 'bundel', exact: true }).click()
+  await expect(tabel.getByRole('button', { name: 'plan.txt' })).toBeVisible()
 })
 
 test('beheer toont gebruikers en de audit log', async ({ page }) => {

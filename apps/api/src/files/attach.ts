@@ -1,3 +1,4 @@
+import { nextFreeName } from '@kluis/shared'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { Config } from '../config.js'
 import type { Db } from '../db/client.js'
@@ -6,12 +7,23 @@ import { conflict } from '../http/errors.js'
 
 export type Blob = { key: string; size: number; checksum: string }
 
+/**
+ * Wat er moet gebeuren als er al iets met deze naam staat.
+ *
+ * 'versie' is de standaard en het gedrag dat een bestandsplatform hoort te
+ * hebben: overschrijven verliest nooit de vorige inhoud, want die blijft als
+ * oudere versie staan. 'hernoemen' zet er een tweede bestand naast, en
+ * 'overslaan' laat het bestaande met rust.
+ */
+export type BijConflict = 'versie' | 'hernoemen' | 'overslaan'
+
 export type AttachInput = {
   parentId: string
   name: string
   userId: string
   mime: string
   blob: Blob
+  conflict?: BijConflict
 }
 
 /**
@@ -27,14 +39,39 @@ export async function attachVersion(
   db: Db,
   config: Config,
   input: AttachInput,
-): Promise<{ node: typeof nodes.$inferSelect; versionId: string }> {
-  const [existing] = await db
-    .select()
-    .from(nodes)
-    .where(
-      and(eq(nodes.parentId, input.parentId), eq(nodes.name, input.name), isNull(nodes.deletedAt)),
+): Promise<{ node: typeof nodes.$inferSelect; versionId: string; skipped?: true }> {
+  const bijConflict = input.conflict ?? 'versie'
+  let naam = input.name
+
+  const zoek = async (kandidaat: string) =>
+    (
+      await db
+        .select()
+        .from(nodes)
+        .where(
+          and(eq(nodes.parentId, input.parentId), eq(nodes.name, kandidaat), isNull(nodes.deletedAt)),
+        )
+        .limit(1)
+    )[0]
+
+  let existing = await zoek(naam)
+
+  if (existing && bijConflict === 'overslaan') {
+    return { node: existing, versionId: existing.currentVersionId ?? '', skipped: true }
+  }
+
+  if (existing && bijConflict === 'hernoemen') {
+    const bezet = new Set(
+      (
+        await db
+          .select({ name: nodes.name })
+          .from(nodes)
+          .where(and(eq(nodes.parentId, input.parentId), isNull(nodes.deletedAt)))
+      ).map((rij) => rij.name),
     )
-    .limit(1)
+    naam = nextFreeName(naam, bezet)
+    existing = undefined
+  }
 
   if (existing && existing.kind !== 'file') {
     throw conflict('is_a_folder', 'Er bestaat hier al een map met die naam')
@@ -45,7 +82,7 @@ export async function attachVersion(
     (
       await db
         .insert(nodes)
-        .values({ parentId: input.parentId, kind: 'file', name: input.name, ownerId: input.userId })
+        .values({ parentId: input.parentId, kind: 'file', name: naam, ownerId: input.userId })
         .returning()
     )[0]!
 

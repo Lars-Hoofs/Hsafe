@@ -151,17 +151,33 @@ export function createUploadServer(ctx: AppContext, storage: Storage): Server {
       const name = upload.metadata!.filename!
       const userId = upload.metadata!.userId!
       const mime = upload.metadata?.filetype ?? 'application/octet-stream'
+      const keuze = upload.metadata?.conflict
+      const conflict =
+        keuze === 'hernoemen' || keuze === 'overslaan' || keuze === 'versie' ? keuze : 'versie'
 
       const blob = await storage.adopt(join(incoming, upload.id))
       await rm(join(incoming, `${upload.id}.json`), { force: true })
 
-      const { node, versionId } = await attachVersion(ctx.db, ctx.config, {
+      const { node, versionId, skipped } = await attachVersion(ctx.db, ctx.config, {
         parentId,
         name,
         userId,
         mime,
         blob,
+        conflict,
       })
+
+      // Overgeslagen omdat de gebruiker dat vroeg: de bytes die we net hebben
+      // aangenomen zijn nergens voor nodig en gaan meteen weer weg.
+      if (skipped) {
+        await storage.remove(blob.key)
+        return {
+          status_code: 200,
+          body: JSON.stringify({ nodeId: node.id, skipped: true }),
+          headers: {},
+        }
+      }
+
       await ctx.jobs.verwerkVersie(versionId)
       await ctx.db.insert(auditLog).values({
         action: 'node.uploaded',
