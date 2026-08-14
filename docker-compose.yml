@@ -113,6 +113,9 @@ services:
           # plaats van de deur uit en weer terug.
           - ${APP_HOST}
           - ${FILES_HOST}
+          # Ook de office-host: de api haalt het opgeslagen document op bij een
+          # adres dat de Document Server zelf opgeeft, en dat gebruikt deze naam.
+          - ${OFFICE_HOST:-office.localhost}
 
   onlyoffice:
     image: onlyoffice/documentserver:latest

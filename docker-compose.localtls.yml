@@ -11,6 +11,14 @@
 #   docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt certs/caddy-root.crt
 
 services:
+  # De api haalt het opgeslagen document op bij de Document Server, dus die
+  # moet het lokale certificaat ook vertrouwen.
+  api:
+    volumes:
+      - ./certs/caddy-root.crt:/usr/local/share/ca-certificates/caddy-root.crt:ro
+    environment:
+      NODE_EXTRA_CA_CERTS: /usr/local/share/ca-certificates/caddy-root.crt
+
   onlyoffice:
     volumes:
       - ./certs/caddy-root.crt:/usr/local/share/ca-certificates/caddy-root.crt:ro

@@ -86,13 +86,14 @@ Let op dat `curl` binnen een container alles wat op `.localhost` eindigt naar
 Bewerken: docx, xlsx, pptx, odt, ods, odp. Alleen lezen: doc, xls, ppt, rtf,
 csv, txt. Alles daarbuiten blijft downloaden.
 
-## Wat wel en niet geverifieerd is
+## Geverifieerd
 
-Geverifieerd tegen een draaiende Document Server: hij start, is bereikbaar door
-Caddy, serveert het editor-script, en kan vanuit zijn eigen container de
-app- en files-origin bereiken over https.
+De hele weg is een keer met de hand doorlopen tegen een draaiende Document
+Server 9.4: document openen, tekst typen, de editor verlaten, en daarna staat
+de wijziging als versie 2 in de versiegeschiedenis, met de getypte zin erin.
 
-Niet geverifieerd: het opslaan zelf, dus de weg van editor naar
-terugschrijf-adres naar nieuwe versie. De handtekeningen, de tokens en de
-rechtencontrole daaromheen zijn wel getest. Probeer het uit voordat je erop
-gaat leunen.
+Wat daarbij naar boven kwam en nu goed staat: alle drie de hostnamen moeten
+zowel voor de browser als binnen het compose-netwerk kloppen. De Document
+Server haalt het bestand op bij de files-origin, en de api haalt het opgeslagen
+resultaat weer op bij de office-host. Caddy draagt die drie namen daarom als
+netwerkalias.

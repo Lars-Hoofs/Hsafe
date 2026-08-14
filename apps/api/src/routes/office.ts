@@ -115,6 +115,11 @@ export function officeCallbackRoute(storage: Storage): Route {
     params: z.object({ token: z.string().min(10).max(500) }),
     body: z.object({}).loose(),
     policy: anyone,
+    // De Document Server belt ons van server naar server; die heeft geen
+    // cookie en dus ook geen csrf-token. Dat kan hier omdat deze route zijn
+    // autorisatie niet uit een cookie haalt maar uit het ondertekende token in
+    // het adres plus de handtekening van de Document Server zelf.
+    csrf: false,
     async handler({ input, app, req }) {
       if (!app.config.ONLYOFFICE_URL) throw notFound()
 
@@ -143,8 +148,21 @@ export function officeCallbackRoute(storage: Storage): Route {
       // kan het zijn ingetrokken.
       await requireLevel(app.db, gebruiker, node.id, 'editor')
 
-      const opgehaald = await fetch(body.url)
-      if (!opgehaald.ok || !opgehaald.body) throw badRequest('fetch_failed', 'Ophalen mislukte')
+      // Het adres komt van de Document Server en wijst naar zijn eigen cache.
+      // Lukt dat ophalen niet, dan is de reden bijna altijd dat de api die
+      // hostnaam niet kan bereiken; zeg dat dan ook, want een kale 500 laat de
+      // Document Server het eindeloos opnieuw proberen en zegt niemand iets.
+      const opgehaald = await fetch(body.url).catch((probleem: unknown) => {
+        throw badRequest(
+          'fetch_failed',
+          `Het opgeslagen document kon niet worden opgehaald bij ${new URL(body.url!).origin}: ${
+            probleem instanceof Error ? probleem.message : 'onbekende fout'
+          }`,
+        )
+      })
+      if (!opgehaald.ok || !opgehaald.body) {
+        throw badRequest('fetch_failed', `Ophalen gaf ${opgehaald.status}`)
+      }
 
       const inhoud = Buffer.from(await opgehaald.arrayBuffer())
       if (!(await pastErnog(app.db, gebruiker.id, inhoud.length, app.config.DEFAULT_QUOTA_BYTES))) {

@@ -54,6 +54,16 @@ export interface RouteDef<P, B, Q, Extra> {
    * dat verplicht is. Alleen voor de routes die nodig zijn om dat in te stellen.
    */
   allowWithoutTotp?: boolean
+  /**
+   * Uit te zetten voor routes waar geen browser aan te pas komt: een andere
+   * server die ons belt kan geen csrf-token meedragen.
+   *
+   * Alleen veilig als de route helemaal niet op een cookie leunt voor zijn
+   * autorisatie. Csrf beschermt tegen een browser die met andermans cookie
+   * wordt misbruikt; is er geen cookie in het spel, dan valt er niets te
+   * misbruiken. Wie dit aanzet moet dus een ander bewijs eisen.
+   */
+  csrf?: false
   handler(args: {
     input: Input<P, B, Q>
     session: AuthenticatedSession | null
@@ -92,7 +102,8 @@ export function defineRoute<P, B, Q, Extra>(def: RouteDef<P, B, Q, Extra>): Rout
         url: def.url,
         config: def.rateLimit ? { rateLimit: def.rateLimit } : {},
         handler: async (req, reply) => {
-          if (req.method !== 'GET' && req.method !== 'HEAD') assertCsrf(req, ctx.config)
+          const wijzigt = req.method !== 'GET' && req.method !== 'HEAD'
+          if (wijzigt && def.csrf !== false) assertCsrf(req, ctx.config)
 
           const token = req.cookies[SESSION_COOKIE]
           const session = token ? await resolveSession(ctx.db, token) : null

@@ -444,6 +444,21 @@ iframe.voorbeeld {
   border-top: 1px solid var(--line);
 }
 
-.editor {
-  height: calc(100vh - 3rem);
+/* De editorpagina vult het scherm. DocsAPI hangt zijn iframe rechtstreeks in
+   #root en geeft het height="100%", dus die hoogte moet van boven komen. */
+html.bewerken,
+html.bewerken body,
+html.bewerken #root {
+  height: 100%;
+}
+
+html.bewerken #root {
+  display: flex;
+  flex-direction: column;
+}
+
+html.bewerken #root > iframe {
+  flex: 1 1 auto;
+  width: 100%;
+  border: 0;
 }

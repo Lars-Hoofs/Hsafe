@@ -196,6 +196,32 @@ describe('met Document Server', () => {
     }
   })
 
+  it('accepteert een terugmelding zonder csrf-token, want die komt van een server', async () => {
+    const { app, db, sql } = await appMetOffice()
+    try {
+      await resetDb(sql)
+      const admin = await createUser(db, { isAdmin: true })
+      const { node } = await documentMaken(db)
+      const token = signCallback(node.id, admin.id, testConfig().SIGNED_URL_SECRET)
+
+      // Precies zoals de Document Server het stuurt: geen cookie, geen
+      // csrf-header, geen origin. Status 1 betekent "iemand heeft het
+      // document geopend" en hoeft alleen bevestigd te worden.
+      const response = await app.inject({
+        method: 'POST',
+        url: `/api/office/callback/${token}`,
+        headers: { 'content-type': 'application/json' },
+        payload: { status: 1, key: 'abc', token: signJwt({ status: 1 }, 'gedeeld geheim') },
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(response.json()).toEqual({ error: 0 })
+    } finally {
+      await app.close()
+      await sql.end()
+    }
+  })
+
   it('weigert een verzonnen adres', async () => {
     const { app, sql } = await appMetOffice()
     try {

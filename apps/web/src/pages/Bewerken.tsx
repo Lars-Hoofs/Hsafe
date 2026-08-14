@@ -22,6 +22,14 @@ export function Bewerken() {
   const [error, setError] = useState<string | null>(null)
   const geladen = useRef(false)
 
+  // De editor moet het scherm vullen. Dat kan niet met een hoogte op het
+  // element zelf: DocsAPI vervangt dat element door zijn iframe, en dan is de
+  // opmaak weg. Vandaar een klasse op de pagina, met de hoogte in de css.
+  useEffect(() => {
+    document.documentElement.classList.add('bewerken')
+    return () => document.documentElement.classList.remove('bewerken')
+  }, [])
+
   useEffect(() => {
     if (geladen.current) return
     geladen.current = true
@@ -60,7 +68,7 @@ export function Bewerken() {
         <a href="/">Terug naar de bestanden</a>
       </header>
       {error && <p className="notice">{error}</p>}
-      <div id="editor" className="editor" />
+      <div id="editor" />
     </>
   )
 }
