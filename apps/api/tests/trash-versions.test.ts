@@ -241,14 +241,23 @@ describe('prullenbak', () => {
     expect((await c.get(`/api/nodes/${binnen.id}`)).status).toBe(200)
   })
 
-  it('weigert terugzetten als de bovenliggende map zelf weg is', async () => {
+  /**
+   * Dit weigerde eerder met een conflict. Sinds punt 78 komt het pad terug: de
+   * map waar het in stond wordt opnieuw zichtbaar, maar leeg. Zijn andere
+   * inhoud blijft in de prullenbak, want daar is niet om gevraagd.
+   */
+  it('maakt de bovenliggende map opnieuw aan, zonder zijn andere inhoud', async () => {
     const admin = await createUser(harness.db, { isAdmin: true })
     const top = await createFolder(harness.db, ROOT_NODE_ID, 'Top')
     const binnen = await createFolder(harness.db, top.id, 'Binnenin')
+    const rest = await createFolder(harness.db, top.id, 'De rest')
 
     const c = await loginAs(harness.app, admin)
     await c.del(`/api/nodes/${top.id}`)
-    expect((await c.post(`/api/trash/${binnen.id}/restore`)).status).toBe(409)
+
+    expect((await c.post(`/api/trash/${binnen.id}/restore`)).status).toBe(200)
+    expect((await c.get(`/api/nodes/${binnen.id}`)).status).toBe(200)
+    expect((await c.get(`/api/nodes/${rest.id}`)).status).toBe(404)
   })
 
   it('laat alleen een manager definitief verwijderen', async () => {

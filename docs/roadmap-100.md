@@ -102,13 +102,13 @@ draaiende stack werkt, niet alleen tegen een test met verzonnen data.
 
 ## Batch 7 - Versies, prullenbak, herstel
 
-- [ ] 75. Twee versies naast elkaar bekijken
-- [ ] 76. Een versie een naam geven
-- [ ] 77. Een versie vastzetten tegen opschonen
-- [ ] 78. Terugzetten maakt de originele map opnieuw aan
-- [ ] 79. Prullenbak automatisch legen na X dagen
-- [ ] 80. Een map terugzetten naar een datum
-- [ ] 81. Beheerder herstelt uit de prullenbak van iedereen
+- [x] 75. Twee versies naast elkaar bekijken
+- [x] 76. Een versie een naam geven
+- [x] 77. Een versie vastzetten tegen opschonen
+- [x] 78. Terugzetten maakt de originele map opnieuw aan
+- [x] 79. Prullenbak automatisch legen na X dagen
+- [x] 80. Een map terugzetten naar een datum
+- [x] 81. Beheerder herstelt uit de prullenbak van iedereen
 
 ## Batch 8 - Beheer en draaien
 

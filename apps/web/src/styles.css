@@ -2620,3 +2620,61 @@ textarea {
   border-left: 2px solid var(--lijn);
   color: var(--grijs);
 }
+
+/* ── Versies vergelijken ─────────────────────────────────────────────────── */
+
+.vergelijking {
+  margin-top: 16px;
+  border: 1px solid var(--lijn);
+  border-radius: var(--r-klein);
+  overflow: hidden;
+}
+
+.vergelijking .koppen {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  padding: 8px 0;
+  background: var(--band);
+  color: var(--grijs);
+  font-size: 12px;
+}
+
+.vergelijking .koppen span {
+  padding: 0 12px;
+}
+
+table.diff {
+  table-layout: fixed;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+}
+
+table.diff td {
+  width: 50%;
+  padding: 1px 12px;
+  border: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+table.diff tr.weg td:first-child {
+  background: #fdf0f0;
+}
+
+table.diff tr.bij td:last-child {
+  background: #eefaf2;
+}
+
+table.diff tr:hover td {
+  background: inherit;
+}
+
+/* Het naamplaatje bij een versie hoort op een regel te blijven; anders duwt
+ * hij de rij drie keer zo hoog. */
+.venster .chip,
+dialog .chip {
+  white-space: nowrap;
+  margin-left: 8px;
+}

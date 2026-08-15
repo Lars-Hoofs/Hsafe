@@ -33,7 +33,7 @@ const login = defineRoute({
   url: '/api/auth/login',
   policy: anyone,
   body: z.object({ email, password: z.string().max(1024) }),
-  rateLimit: { max: 10, timeWindow: '5 minutes' },
+  rateLimit: (config) => ({ max: config.LOGIN_ATTEMPTS_PER_5MIN, timeWindow: '5 minutes' }),
   async handler({ input, app, req, reply }) {
     const [user] = await app.db.select().from(users).where(eq(users.email, input.body.email))
     const correct = await verifyPassword(

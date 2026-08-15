@@ -47,8 +47,14 @@ export interface RouteDef<P, B, Q, Extra> {
   params?: ZodType<P>
   body?: ZodType<B>
   query?: ZodType<Q>
-  /** Strengere limiet dan de globale, voor endpoints die geraden kunnen worden. */
-  rateLimit?: { max: number; timeWindow: string }
+  /**
+   * Strengere limiet dan de globale, voor endpoints die geraden kunnen worden.
+   * Als functie geschreven leest hij de instelling uit de configuratie; die is
+   * er nog niet op het moment dat de route wordt gedefinieerd.
+   */
+  rateLimit?:
+    | { max: number; timeWindow: string }
+    | ((config: Config) => { max: number; timeWindow: string })
   /**
    * Bereikbaar terwijl de gebruiker nog geen tweefactor heeft ingesteld terwijl
    * dat verplicht is. Alleen voor de routes die nodig zijn om dat in te stellen.
@@ -100,7 +106,12 @@ export function defineRoute<P, B, Q, Extra>(def: RouteDef<P, B, Q, Extra>): Rout
       app.route({
         method: def.method,
         url: def.url,
-        config: def.rateLimit ? { rateLimit: def.rateLimit } : {},
+        config: def.rateLimit
+          ? {
+              rateLimit:
+                typeof def.rateLimit === 'function' ? def.rateLimit(ctx.config) : def.rateLimit,
+            }
+          : {},
         handler: async (req, reply) => {
           const wijzigt = req.method !== 'GET' && req.method !== 'HEAD'
           if (wijzigt && def.csrf !== false) assertCsrf(req, ctx.config)

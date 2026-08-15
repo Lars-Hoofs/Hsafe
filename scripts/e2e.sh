@@ -32,6 +32,10 @@ VERSION_RETENTION_DAYS=90
 SMTP_URL=
 MAIL_FROM=kluis@localhost
 REQUIRE_TOTP=false
+# In de e2e komt al het verkeer van een adres, dus de limieten per ip zouden
+# daar de suite raken in plaats van een aanvaller.
+RATE_LIMIT_PER_MINUTE=5000
+LOGIN_ATTEMPTS_PER_5MIN=500
 CLAMAV_HOST=
 EOF2
 

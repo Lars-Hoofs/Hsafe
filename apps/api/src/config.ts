@@ -38,6 +38,24 @@ const schema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((v) => v === 'true'),
+    /**
+     * Verzoeken per minuut per ip. De standaard is ruim voor een mens en krap
+     * voor een script. Achter een gedeeld uitgaand adres (kantoor, vpn) telt
+     * iedereen samen, en dan kan hij omhoog.
+     */
+    RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).default(300),
+
+    /**
+     * Inlogpogingen per vijf minuten per ip.
+     *
+     * Dit is een grof net, geen slot: de echte bescherming tegen raden is de
+     * vergrendeling per account, en die staat hier los van en blijft altijd
+     * aan. Deze grens bestaat om een script af te remmen, en zit een kantoor
+     * waar iedereen achter hetzelfde uitgaande adres zit in de weg. Vandaar
+     * dat hij omhoog kan zonder dat er een slot opengaat.
+     */
+    LOGIN_ATTEMPTS_PER_5MIN: z.coerce.number().int().min(3).default(10),
+
     CLAMAV_HOST: z.string().optional(),
 
     // --- Bewerken in de browser via OnlyOffice (optioneel) ---

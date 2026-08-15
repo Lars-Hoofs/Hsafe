@@ -100,6 +100,8 @@ export async function pruneVersions(
         FROM file_versions v
         JOIN nodes n ON n.id = v.node_id
        WHERE n.current_version_id IS DISTINCT FROM v.id
+         -- Een vastgezette versie blijft staan, hoe oud hij ook wordt.
+         AND v.pinned = false
     )
     DELETE FROM file_versions
      WHERE id IN (

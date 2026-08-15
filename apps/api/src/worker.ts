@@ -6,6 +6,8 @@ import { opruimenAuditLog, opruimenHalveUploads, opruimenSessies } from './files
 import { verwerkVersie } from './files/process.js'
 import { purgeExpiredTrash, pruneVersions } from './files/purge.js'
 import { BESTANDEN, ONDERHOUD, VERWERK_VERSIE } from './jobs.js'
+import { eq } from 'drizzle-orm'
+import { settings } from './db/schema.js'
 import { LocalStorage } from './storage/storage.js'
 
 const config = loadConfig()
@@ -16,7 +18,11 @@ const connection = new Redis(config.REDIS_URL, { maxRetriesPerRequest: null })
 
 const taken = {
   async 'prullenbak-legen'() {
-    const resultaat = await purgeExpiredTrash(db, storage, config.TRASH_RETENTION_DAYS)
+    // De ingestelde termijn gaat voor op die uit de omgeving, zodat een
+    // beheerder hem kan wijzigen zonder de container opnieuw te starten.
+    const [rij] = await db.select().from(settings).where(eq(settings.key, 'prullenbak.dagen'))
+    const dagen = typeof rij?.value === 'number' ? rij.value : config.TRASH_RETENTION_DAYS
+    const resultaat = await purgeExpiredTrash(db, storage, dagen)
     return `${resultaat.nodes} knopen en ${resultaat.blobs} bestanden definitief verwijderd`
   },
   async 'restanten-opruimen'() {

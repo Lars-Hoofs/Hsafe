@@ -28,6 +28,8 @@ export function Prullenbak({ user }: { user: User }) {
     <Schil user={user} actief="prullenbak">
       {fout && <p className="fout">{fout}</p>}
 
+      <Bewaartermijn isAdmin={user.isAdmin} />
+
       <div className="paginakop">
         <div>
           <h1>Prullenbak</h1>
@@ -96,5 +98,39 @@ export function Prullenbak({ user }: { user: User }) {
         {items.length === 0 && <p className="leeg">De prullenbak is leeg.</p>}
       </section>
     </Schil>
+  )
+}
+
+/** Hoe lang de prullenbak dingen bewaart, en voor een beheerder ook instelbaar. */
+function Bewaartermijn({ isAdmin }: { isAdmin: boolean }) {
+  const [dagen, setDagen] = useState<number | null>(null)
+
+  const laden = () =>
+    api
+      .get<{ days: number }>('/api/trash/termijn')
+      .then((antwoord) => setDagen(antwoord.days))
+      .catch(() => setDagen(null))
+
+  useEffect(() => {
+    void laden()
+  }, [])
+
+  if (dagen === null) return null
+
+  return (
+    <p className="melding">
+      Wat hier staat wordt na {dagen} {dagen === 1 ? 'dag' : 'dagen'} definitief verwijderd.
+      {isAdmin && (
+        <button
+          className="tekstknop"
+          onClick={() => {
+            const nieuw = prompt('Na hoeveel dagen definitief verwijderen?', String(dagen))
+            if (nieuw) void api.put('/api/trash/termijn', { days: Number(nieuw) }).then(laden)
+          }}
+        >
+          Wijzigen
+        </button>
+      )}
+    </p>
   )
 }

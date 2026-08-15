@@ -375,6 +375,49 @@ test('samenwerken: markdown bewerken, opmerking en vergrendelen', async ({ page 
   await expect(page.getByText('Bewaard als nieuwe versie.')).toBeVisible()
 })
 
+test('versies: benoemen, vastzetten en naast elkaar vergelijken', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('E-mailadres').fill(BEHEERDER)
+  await page.getByLabel('Wachtwoord').fill(WACHTWOORD)
+  await page.getByRole('button', { name: 'Aanmelden' }).click()
+
+  page.once('dialog', (dialoog) => void dialoog.accept('Versies'))
+  await page.getByRole('button', { name: 'Nieuwe map' }).click()
+  const tabel = page.getByRole('table')
+  await tabel.getByRole('button', { name: 'Versies', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Bestanden', exact: true }).click()
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles({
+      name: 'nota.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('regel een\nregel twee\n'),
+    })
+  await expect(tabel.getByRole('button', { name: 'nota.txt' })).toBeVisible()
+  const mapUrl = page.url()
+
+  // Een tweede versie via de bewerker.
+  await tabel.getByRole('row', { name: /nota\.txt/ }).getByRole('button', { name: 'Bewerken' }).click()
+  await page.getByLabel('Inhoud').fill('regel een\nregel twee gewijzigd\nregel drie\n')
+  await page.getByRole('button', { name: 'Bewaren' }).click()
+  await expect(page.getByText('Bewaard als nieuwe versie.')).toBeVisible()
+
+  // De bewerker waarschuwt bij niet-bewaarde tekst; hier is alles bewaard.
+  await page.goto(mapUrl)
+
+  const rij = page.getByRole('table').getByRole('row', { name: /nota\.txt/ })
+  await rij.getByRole('button', { name: 'Versies' }).click()
+
+  const venster = page.getByRole('dialog')
+  await venster.getByLabel('Versie 1 vergelijken').check()
+  await venster.getByRole('button', { name: 'Vastzetten' }).first().click()
+
+  await venster.getByLabel('Versie 2 vergelijken').check()
+  await expect(venster.locator('table.diff tr.bij')).not.toHaveCount(0)
+})
+
 test('beheer toont gebruikers en de audit log', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('E-mailadres').fill(BEHEERDER)

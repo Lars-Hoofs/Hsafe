@@ -156,6 +156,10 @@ export const fileVersions = pgTable(
     textContent: text('text_content'),
     indexedAt: timestamp('indexed_at', { withTimezone: true }),
     hasThumbnail: boolean('has_thumbnail').notNull().default(false),
+    /** Een naam voor deze versie, bijvoorbeeld "verstuurd naar de klant". */
+    label: text(),
+    /** Vastgezet: het opschonen laat hem staan. */
+    pinned: boolean().notNull().default(false),
     createdAt: now(),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
   },

@@ -438,6 +438,40 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
     }
   }
 
+  /**
+   * Een map terugzetten naar hoe hij op een moment was. Wat er sindsdien bij is
+   * gekomen gaat naar de prullenbak, dus dat vertellen we voordat het gebeurt.
+   */
+  function terugNaar(entry: Entry) {
+    const antwoord = prompt(
+      `Naar welk moment wil je ${entry.name} terugzetten?\n` +
+        'Vul een datum in als 2026-08-01. Wat er daarna is bijgekomen gaat naar de prullenbak.',
+    )
+    if (!antwoord) return
+
+    const moment = new Date(antwoord)
+    if (Number.isNaN(moment.getTime())) {
+      setFout('Dat is geen geldige datum.')
+      return
+    }
+
+    void api
+      .post<{ restored: number; trashed: number; versions: number }>(
+        `/api/nodes/${entry.id}/terug-naar`,
+        { moment: moment.toISOString() },
+      )
+      .then((uitkomst) => {
+        setMelding(
+          `${uitkomst.restored} teruggehaald, ${uitkomst.trashed} naar de prullenbak, ` +
+            `${uitkomst.versions} bestanden op een oudere versie gezet.`,
+        )
+        return laden(folderId)
+      })
+      .catch((probleem: unknown) =>
+        setFout(probleem instanceof ApiError ? probleem.message : 'Terugzetten mislukt'),
+      )
+  }
+
   function verwijderSelectie() {
     if (confirm(`${gekozen.size} items naar de prullenbak?`)) {
       void bulk('/api/bulk/trash', {}, 'naar de prullenbak')
@@ -1017,6 +1051,11 @@ export function Browser({ user, onLoggedOut }: { user: User; onLoggedOut: () => 
                           onClick={() => setDialoog({ soort: 'rechten', entry })}
                         >
                           Rechten
+                        </button>
+                      )}
+                      {!treffers && mag('manager') && entry.kind === 'folder' && (
+                        <button className="tekstknop" onClick={() => terugNaar(entry)}>
+                          Terug naar
                         </button>
                       )}
                     </td>

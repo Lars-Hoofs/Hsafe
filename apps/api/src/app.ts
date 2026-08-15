@@ -18,7 +18,7 @@ import { searchRoutes, thumbnailRoute } from './routes/search.js'
 import { shareRoutes } from './routes/shares.js'
 import { totpRoutes } from './routes/totp.js'
 import { purgeRoute, trashRoutes } from './routes/trash.js'
-import { versionRoutes } from './routes/versions.js'
+import { versionRoutes, vergelijkRoute } from './routes/versions.js'
 import { ophaalRoute, uitpakRoute } from './routes/binnenhalen.js'
 import { bulkRoutes } from './routes/bulk.js'
 import { deelbeheerRoutes, paginatelRoute, watermerkRoute } from './routes/deelbeheer.js'
@@ -66,7 +66,7 @@ export async function buildApp(
   })
 
   await app.register(rateLimit, {
-    max: 300,
+    max: config.RATE_LIMIT_PER_MINUTE,
     timeWindow: '1 minute',
     // Achter Caddy is req.ip het echte adres omdat trustProxy aanstaat.
     keyGenerator: (req) => req.ip,
@@ -106,6 +106,7 @@ export async function buildApp(
     tekstSchrijvenRoute(storage),
     ...permissionRoutes,
     ...versionRoutes,
+    vergelijkRoute(storage),
     ...shareRoutes,
     ...deelbeheerRoutes,
     watermerkRoute(storage),

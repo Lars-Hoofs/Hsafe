@@ -127,6 +127,8 @@ export type Version = {
   createdAt: string
   current: boolean
   scanStatus: 'skipped' | 'pending' | 'clean' | 'infected'
+  label: string | null
+  pinned: boolean
 }
 
 export type Share = {

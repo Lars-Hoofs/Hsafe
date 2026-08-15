@@ -18,6 +18,7 @@ type Stand =
   | { fase: 'laden' }
   | { fase: 'setup' }
   | { fase: 'login' }
+  | { fase: 'onbereikbaar'; reden: string }
   | { fase: 'tweefactor'; user: User }
   | { fase: 'binnen'; user: User }
 
@@ -34,9 +35,21 @@ export function App() {
         }>('/api/auth/me')
         setStand(mustSetUpTotp ? { fase: 'tweefactor', user } : { fase: 'binnen', user })
       } catch (probleem) {
-        if (!(probleem instanceof ApiError) || probleem.status !== 401) return
-        const { needed } = await api.get<{ needed: boolean }>('/api/setup/status')
-        setStand({ fase: needed ? 'setup' : 'login' })
+        // Alleen een 401 betekent "nog niet ingelogd". Al het andere is een
+        // server die niet meewerkt, en dat hoort de gebruiker te zien: zonder
+        // deze tak bleef de pagina eindeloos leeg staan.
+        if (probleem instanceof ApiError && probleem.status === 401) {
+          const { needed } = await api.get<{ needed: boolean }>('/api/setup/status')
+          setStand({ fase: needed ? 'setup' : 'login' })
+          return
+        }
+        setStand({
+          fase: 'onbereikbaar',
+          reden:
+            probleem instanceof ApiError
+              ? `De server antwoordde met ${probleem.status}.`
+              : 'De server is niet bereikbaar.',
+        })
       }
     })()
   }, [])
@@ -53,6 +66,19 @@ export function App() {
       return <Setup onDone={() => setStand({ fase: 'login' })} />
     case 'login':
       return <Login onLoggedIn={(user) => setStand({ fase: 'binnen', user })} />
+    case 'onbereikbaar':
+      return (
+        <div className="poort">
+          <div className="poortkaart">
+            <span className="merk">K</span>
+            <h1>Kluis is even niet bereikbaar</h1>
+            <p className="lead">{stand.reden} Probeer het zo nog eens.</p>
+            <button className="knop donker" onClick={() => location.reload()}>
+              Opnieuw proberen
+            </button>
+          </div>
+        </div>
+      )
     case 'tweefactor':
       return (
         <Tweefactorplicht
