@@ -1,10 +1,17 @@
-import { and, desc, eq, lt, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, lt, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { audit } from '../audit.js'
 import { revokeAllSessions } from '../auth/session.js'
 import { generateToken, hashToken } from '../auth/tokens.js'
 import { adminOnly, loggedIn } from '../authz/policies.js'
-import { auditLog, groupMembers, groups, invitations, users } from '../db/schema.js'
+import {
+  auditLog,
+  groupMembers,
+  groups,
+  invitations,
+  nodes,
+  users,
+} from '../db/schema.js'
 import { badRequest, conflict, notFound } from '../http/errors.js'
 import { defineRoute, type Route } from '../http/route.js'
 import { email } from './auth.js'
@@ -349,6 +356,166 @@ const directory = defineRoute({
   },
 })
 
+
+
+/**
+ * Alles van de een op naam van de ander zetten.
+ *
+ * Voor als iemand vertrekt. Het verandert alleen wie er als eigenaar bij staat
+ * en wie er als maker van een versie genoteerd is; rechten en inhoud blijven
+ * zoals ze zijn. Het account zelf blijft ook staan, want het audit log verwijst
+ * ernaar en dat hoort leesbaar te blijven; uitschakelen doe je apart.
+ */
+const draagOver = defineRoute({
+  method: 'POST',
+  url: '/api/admin/users/:id/overdragen',
+  params: id,
+  body: z.object({ toUserId: z.guid() }),
+  policy: adminOnly,
+  async handler({ input, extra, app, req }) {
+    if (input.params.id === input.body.toUserId) {
+      throw badRequest('zelfde', 'Overdragen aan dezelfde persoon doet niets')
+    }
+
+    const [ontvanger] = await app.db.select().from(users).where(eq(users.id, input.body.toUserId))
+    if (!ontvanger) throw notFound()
+
+    const knopen = await app.db
+      .update(nodes)
+      .set({ ownerId: ontvanger.id })
+      .where(eq(nodes.ownerId, input.params.id))
+      .returning({ id: nodes.id })
+
+    // Rechten schuiven mee, behalve waar de ontvanger op dezelfde knoop al iets
+    // heeft: dan zou de overdracht botsen op de unieke sleutel. Die regels gaan
+    // weg, want de ontvanger heeft er al een en de hoogste wint toch.
+    //
+    // Twee statements in een transactie en niet een enkele query met een
+    // data-wijzigende CTE: in Postgres werken die op dezelfde momentopname,
+    // dus de UPDATE zou de DELETE niet zien en alsnog botsen.
+    const rechten = await app.db.transaction(async (tx) => {
+      await tx.execute(sql`
+        DELETE FROM permissions p
+         WHERE p.subject_type = 'user' AND p.subject_id = ${input.params.id}
+           AND EXISTS (
+             SELECT 1 FROM permissions q
+              WHERE q.node_id = p.node_id
+                AND q.subject_type = 'user' AND q.subject_id = ${ontvanger.id}
+           )
+      `)
+      return tx.execute<{ id: string }>(sql`
+        UPDATE permissions
+           SET subject_id = ${ontvanger.id}
+         WHERE subject_type = 'user' AND subject_id = ${input.params.id}
+        RETURNING id
+      `)
+    })
+
+    await audit(app.db, req, {
+      action: 'user.transferred',
+      actorId: extra.user.id,
+      detail: { van: input.params.id, naar: ontvanger.id, knopen: knopen.length },
+    })
+    return { nodes: knopen.length, permissions: rechten.length }
+  },
+})
+
+/** De uitnodigingen die nog openstaan, inclusief de verlopen. */
+const uitnodigingen = defineRoute({
+  method: 'GET',
+  url: '/api/admin/invites',
+  policy: adminOnly,
+  async handler({ app }) {
+    const rijen = await app.db
+      .select({
+        id: invitations.id,
+        email: invitations.email,
+        isAdmin: invitations.isAdmin,
+        expiresAt: invitations.expiresAt,
+        acceptedAt: invitations.acceptedAt,
+        createdAt: invitations.createdAt,
+      })
+      .from(invitations)
+      .where(isNull(invitations.acceptedAt))
+      .orderBy(desc(invitations.createdAt))
+
+    return {
+      invites: rijen.map((rij) => ({
+        ...rij,
+        expired: rij.expiresAt.getTime() < Date.now(),
+      })),
+    }
+  },
+})
+
+/**
+ * Een uitnodiging opnieuw versturen.
+ *
+ * Met een nieuw token: het oude is verstuurd en mogelijk ergens blijven hangen,
+ * en een uitnodiging die twee keer bestaat is er een te veel. De oude wordt dus
+ * vervangen, niet aangevuld.
+ */
+const opnieuwUitnodigen = defineRoute({
+  method: 'POST',
+  url: '/api/admin/invites/:id/opnieuw',
+  params: id,
+  policy: adminOnly,
+  async handler({ input, extra, app, req }) {
+    const [bestaand] = await app.db
+      .select()
+      .from(invitations)
+      .where(eq(invitations.id, input.params.id))
+    if (!bestaand || bestaand.acceptedAt) throw notFound()
+
+    const raw = generateToken()
+    await app.db
+      .update(invitations)
+      .set({
+        tokenHash: hashToken(raw),
+        expiresAt: new Date(Date.now() + 7 * 24 * 3600 * 1000),
+        invitedBy: extra.user.id,
+      })
+      .where(eq(invitations.id, bestaand.id))
+
+    const url = `${app.config.APP_ORIGIN}/uitnodiging/${raw}`
+    const verstuurd = await app.mailer.send({
+      to: bestaand.email,
+      subject: 'Je uitnodiging voor Kluis',
+      text: `Je bent uitgenodigd voor Kluis. Instellen kan hier:\n\n${url}\n\nDeze link vervalt over zeven dagen.`,
+    })
+
+    await audit(app.db, req, {
+      action: 'user.invited.again',
+      actorId: extra.user.id,
+      detail: { invite: bestaand.id, email: bestaand.email, verstuurd },
+    })
+    // Zonder mailserver komt de link terug zodat de beheerder hem zelf stuurt.
+    return { sent: verstuurd, url: verstuurd ? null : url }
+  },
+})
+
+/** Een openstaande uitnodiging intrekken. */
+const trekUitnodigingIn = defineRoute({
+  method: 'DELETE',
+  url: '/api/admin/invites/:id',
+  params: id,
+  policy: adminOnly,
+  async handler({ input, extra, app, req }) {
+    const weg = await app.db
+      .delete(invitations)
+      .where(and(eq(invitations.id, input.params.id), isNull(invitations.acceptedAt)))
+      .returning({ email: invitations.email })
+    if (!weg.length) throw notFound()
+
+    await audit(app.db, req, {
+      action: 'user.invite.revoked',
+      actorId: extra.user.id,
+      detail: { email: weg[0]!.email },
+    })
+    return { ok: true }
+  },
+})
+
 export const adminRoutes: Route[] = [
   listUsers,
   invite,
@@ -362,4 +529,8 @@ export const adminRoutes: Route[] = [
   removeMember,
   auditRoute,
   directory,
+  draagOver,
+  uitnodigingen,
+  opnieuwUitnodigen,
+  trekUitnodigingIn,
 ]

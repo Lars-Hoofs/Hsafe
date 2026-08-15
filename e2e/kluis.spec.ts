@@ -418,6 +418,30 @@ test('versies: benoemen, vastzetten en naast elkaar vergelijken', async ({ page 
   await expect(venster.locator('table.diff tr.bij')).not.toHaveCount(0)
 })
 
+test('beheer: statuspagina, opslag en instellingen', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('E-mailadres').fill(BEHEERDER)
+  await page.getByLabel('Wachtwoord').fill(WACHTWOORD)
+  await page.getByRole('button', { name: 'Aanmelden' }).click()
+
+  await page.getByRole('link', { name: 'Gebruikers' }).click()
+
+  await page.getByRole('button', { name: 'Status' }).click()
+  await expect(page.getByText('database')).toBeVisible()
+  await expect(page.getByText('Wachtrij van de worker')).toBeVisible()
+  // Zonder gedraaide backup hoort dat als gemis in beeld te staan. De strook
+  // zegt het kort, het paneel uitgebreid; dit is de uitgebreide.
+  await expect(page.getByText('Er is nog geen geslaagde backup gezien.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Opslag' }).click()
+  await expect(page.getByRole('heading', { name: 'Per gebruiker' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Dubbele inhoud' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Instellingen' }).click()
+  await expect(page.getByText('Prullenbak legen na (dagen)')).toBeVisible()
+  await expect(page.getByText('30 (uit de omgeving)')).toBeVisible()
+})
+
 test('beheer toont gebruikers en de audit log', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('E-mailadres').fill(BEHEERDER)

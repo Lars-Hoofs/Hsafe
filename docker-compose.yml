@@ -149,7 +149,61 @@ services:
       retries: 10
       start_period: 180s
 
+  # Elke nacht een backup, zonder cron op de host. Achter een profiel, want wie
+  # zijn eigen backupschema heeft moet er geen tweede naast krijgen:
+  #
+  #   docker compose --profile backup up -d
+  #
+  # BACKUP_UUR staat in de tijd van de container, en die is UTC tenzij je TZ
+  # zet. Wil je hem om twee uur 's nachts Nederlandse tijd, zet dan TZ=Europe/
+  # Amsterdam erbij; anders draait hij twee uur UTC, wat hier vier uur is.
+  #
+  # De dumps komen in het volume backups te staan. Haal ze van de machine af:
+  # een backup naast de data overleeft geen kapotte schijf en geen ransomware.
+  backup:
+    image: postgres:17-alpine
+    profiles: ['backup']
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_DB: ${POSTGRES_DB}
+      STORAGE_PATH: ${STORAGE_PATH}
+      TZ: ${TZ:-UTC}
+      BACKUP_UUR: ${BACKUP_UUR:-02}
+      BACKUP_BEWAREN: ${BACKUP_BEWAREN:-14}
+    volumes:
+      - files:${STORAGE_PATH}
+      - backups:/backups
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        set -eu
+        echo "backup: draait elke nacht om $${BACKUP_UUR}:00"
+        while true; do
+          if [ "$$(date +%H)" = "$$BACKUP_UUR" ]; then
+            doel=/backups/$$(date +%Y%m%d-%H%M%S)
+            mkdir -p "$$doel"
+            echo "backup: database naar $$doel"
+            pg_dump -h db -U "$$POSTGRES_USER" -Fc "$$POSTGRES_DB" > "$$doel/database.dump"
+            echo "backup: bestanden"
+            tar czf "$$doel/files.tar.gz" -C "$$STORAGE_PATH" .
+            mkdir -p "$$STORAGE_PATH/state"
+            printf '{"at":"%s","path":"%s","kilobytes":%s}' \
+              "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$doel" "$$(du -sk "$$doel" | cut -f1)" \
+              > "$$STORAGE_PATH/state/laatste-backup.json"
+            echo "backup: ouder dan $$BACKUP_BEWAREN dagen opruimen"
+            find /backups -mindepth 1 -maxdepth 1 -type d -mtime +$$BACKUP_BEWAREN -exec rm -rf {} +
+            echo "backup: klaar"
+            sleep 3600
+          fi
+          sleep 300
+        done
+
 volumes:
+  backups:
   onlyoffice-data:
   onlyoffice-logs:
   db:

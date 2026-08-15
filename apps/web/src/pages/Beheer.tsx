@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError, grootte, opgemaakt, type User } from '../api.js'
+import { Draaien, Instellingen, Opslagoverzicht } from '../components/Draaien.js'
 import { Schil } from '../components/Schil.js'
 
 type Beheerder = {
@@ -25,7 +26,7 @@ type Regel = {
   detail: Record<string, unknown>
 }
 
-type Tab = 'gebruikers' | 'groepen' | 'log'
+type Tab = 'gebruikers' | 'groepen' | 'log' | 'draaien' | 'opslag' | 'instellingen'
 
 export function Beheer({ user }: { user: User }) {
   const [tab, setTab] = useState<Tab>(
@@ -54,6 +55,18 @@ export function Beheer({ user }: { user: User }) {
         <button className={tab === 'groepen' ? 'actief' : ''} onClick={() => setTab('groepen')}>
           Groepen
         </button>
+        <button className={tab === 'draaien' ? 'actief' : ''} onClick={() => setTab('draaien')}>
+          Status
+        </button>
+        <button className={tab === 'opslag' ? 'actief' : ''} onClick={() => setTab('opslag')}>
+          Opslag
+        </button>
+        <button
+          className={tab === 'instellingen' ? 'actief' : ''}
+          onClick={() => setTab('instellingen')}
+        >
+          Instellingen
+        </button>
         <button className={tab === 'log' ? 'actief' : ''} onClick={() => setTab('log')}>
           Audit log
         </button>
@@ -61,6 +74,9 @@ export function Beheer({ user }: { user: User }) {
 
       {tab === 'gebruikers' && <Gebruikers />}
       {tab === 'groepen' && <Groepen />}
+      {tab === 'draaien' && <Draaien />}
+      {tab === 'opslag' && <Opslagoverzicht />}
+      {tab === 'instellingen' && <Instellingen />}
       {tab === 'log' && <AuditLog />}
     </Schil>
   )

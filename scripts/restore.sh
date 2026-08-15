@@ -8,10 +8,23 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-set -a
-# shellcheck source=/dev/null
-. "${ENV_FILE:-.env}"
-set +a
+# Leest een env-bestand zonder het uit te voeren.
+#
+# `. .env` lijkt handig maar is het niet: een waarde met een spatie erin, zoals
+# OIDC_BUTTON_LABEL=Inloggen met SSO, wordt dan een commando. Docker compose
+# accepteert zo'n regel wel, dus het bestand is niet fout; de manier van lezen
+# was dat.
+lees_env() {
+  while IFS='=' read -r sleutel waarde; do
+    case "$sleutel" in '' | \#*) continue ;; esac
+    waarde=${waarde%\"}
+    waarde=${waarde#\"}
+    waarde=${waarde%\'}
+    waarde=${waarde#\'}
+    export "$sleutel=$waarde"
+  done < "$1"
+}
+lees_env "${ENV_FILE:-.env}"
 
 BRON=${1:?geef de backupmap op}
 BRON=$(cd "$BRON" && pwd)

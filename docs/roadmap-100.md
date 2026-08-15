@@ -112,16 +112,16 @@ draaiende stack werkt, niet alleen tegen een test met verzonnen data.
 
 ## Batch 8 - Beheer en draaien
 
-- [ ] 82. Statuspagina: database, Redis, worker, schijf, virusscanner
-- [ ] 83. Wachtrijlengte en achterstand van de worker
-- [ ] 84. Leeftijd van de laatste geslaagde backup
-- [ ] 85. Backup als geplande taak in de compose
-- [ ] 86. Opslag per gebruiker en per map, met verloop
-- [ ] 87. Grootste en dubbele bestanden opsporen
-- [ ] 88. Gebruiker uitschakelen zonder verwijderen
-- [ ] 89. Eigendom overdragen
-- [ ] 90. Uitnodiging opnieuw versturen, verlopen uitnodigingen zien
-- [ ] 91. Instellingen in de UI in plaats van alleen env
+- [x] 82. Statuspagina: database, Redis, worker, schijf, virusscanner
+- [x] 83. Wachtrijlengte en achterstand van de worker
+- [x] 84. Leeftijd van de laatste geslaagde backup
+- [x] 85. Backup als geplande taak in de compose
+- [x] 86. Opslag per gebruiker en per map, met verloop
+- [x] 87. Grootste en dubbele bestanden opsporen
+- [x] 88. Gebruiker uitschakelen zonder verwijderen
+- [x] 89. Eigendom overdragen
+- [x] 90. Uitnodiging opnieuw versturen, verlopen uitnodigingen zien
+- [x] 91. Instellingen in de UI in plaats van alleen env
 
 ## Batch 9 - Beveiliging
 

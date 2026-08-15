@@ -29,6 +29,7 @@ import {
   tekstLezenRoute,
   tekstSchrijvenRoute,
 } from './routes/samenwerken.js'
+import { statusRoutes } from './routes/status.js'
 import { tagRoutes } from './routes/tags.js'
 import { terugvindenRoutes } from './routes/terugvinden.js'
 import { featuresRoute, officeCallbackRoute, officeRoutes } from './routes/office.js'
@@ -96,6 +97,7 @@ export async function buildApp(
     featuresRoute,
     officeCallbackRoute(storage),
     ...adminRoutes,
+    ...statusRoutes,
     ...nodeRoutes,
     ...bulkRoutes,
     ophaalRoute(storage),

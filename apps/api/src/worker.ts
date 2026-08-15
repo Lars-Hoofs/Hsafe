@@ -16,12 +16,20 @@ const storage = new LocalStorage(config.STORAGE_PATH)
 
 const connection = new Redis(config.REDIS_URL, { maxRetriesPerRequest: null })
 
+/**
+ * Een instelling uit de database, met de omgeving als vertrekpunt. Zo kan een
+ * beheerder het beleid wijzigen zonder de container opnieuw te starten.
+ */
+async function instelling(sleutel: string, standaard: number): Promise<number> {
+  const [rij] = await db.select().from(settings).where(eq(settings.key, sleutel))
+  return typeof rij?.value === 'number' ? rij.value : standaard
+}
+
 const taken = {
   async 'prullenbak-legen'() {
     // De ingestelde termijn gaat voor op die uit de omgeving, zodat een
     // beheerder hem kan wijzigen zonder de container opnieuw te starten.
-    const [rij] = await db.select().from(settings).where(eq(settings.key, 'prullenbak.dagen'))
-    const dagen = typeof rij?.value === 'number' ? rij.value : config.TRASH_RETENTION_DAYS
+    const dagen = await instelling('prullenbak.dagen', config.TRASH_RETENTION_DAYS)
     const resultaat = await purgeExpiredTrash(db, storage, dagen)
     return `${resultaat.nodes} knopen en ${resultaat.blobs} bestanden definitief verwijderd`
   },
@@ -35,8 +43,8 @@ const taken = {
     const resultaat = await pruneVersions(
       db,
       storage,
-      config.VERSION_RETENTION_COUNT,
-      config.VERSION_RETENTION_DAYS,
+      await instelling('versies.aantal', config.VERSION_RETENTION_COUNT),
+      await instelling('versies.dagen', config.VERSION_RETENTION_DAYS),
     )
     return `${resultaat.versions} versies en ${resultaat.blobs} bestanden opgeruimd`
   },
