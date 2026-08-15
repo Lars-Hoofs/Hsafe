@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError, grootte, opgemaakt, type Ruimte, type User } from '../api.js'
+import { Netwerken, Passkeys, Sessies } from '../components/Beveiliging.js'
 import { Schil } from '../components/Schil.js'
 
 export function Instellingen({ user }: { user: User }) {
@@ -15,6 +16,9 @@ export function Instellingen({ user }: { user: User }) {
         <Opslag />
         <Wachtwoord />
         <Tweefactor user={user} />
+        <Passkeys />
+        <Sessies />
+        <Netwerken />
         <AppWachtwoorden />
       </div>
     </Schil>

@@ -3,12 +3,13 @@ import { z } from 'zod'
 import { audit } from '../audit.js'
 import { hashPassword, verifyPassword } from '../auth/password.js'
 import { createSession, revokeAllSessions, revokeSession, SESSION_COOKIE } from '../auth/session.js'
+import { magVanafAdres, meldAanGebruiker, nieuwApparaat } from './beveiliging.js'
 import { generateToken } from '../auth/tokens.js'
 import { signChallenge } from '../auth/totp.js'
 import { ruimteVan } from '../files/quota.js'
 import { anyone, loggedIn } from '../authz/policies.js'
 import { users } from '../db/schema.js'
-import { HttpError, unauthorized } from '../http/errors.js'
+import { HttpError, forbidden, unauthorized } from '../http/errors.js'
 import { defineRoute, type Route } from '../http/route.js'
 
 const MAX_FAILED_LOGINS = 10
@@ -83,12 +84,33 @@ const login = defineRoute({
       .set({ failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() })
       .where(eq(users.id, user.id))
 
+    // Heeft dit account een adresbeperking, dan geldt die ook hier. Na het
+    // wachtwoord en niet ervoor: anders vertelt de foutmelding aan iemand die
+    // raadt of het account bestaat.
+    if (!(await magVanafAdres(app.db, user.id, req.ip))) {
+      await audit(app.db, req, { action: 'auth.login.blocked.network', actorId: user.id })
+      throw forbidden('Van dit adres mag dit account niet inloggen')
+    }
+
     const { token, expiresAt } = await createSession(app.db, user.id, {
       ip: req.ip,
       userAgent: req.headers['user-agent'],
     })
     reply.setCookie(SESSION_COOKIE, token, sessionCookieOptions(expiresAt))
     await audit(app.db, req, { action: 'auth.login', actorId: user.id })
+
+    // Een aanmelding vanaf een apparaat dat we niet eerder zagen hoort de
+    // eigenaar te bereiken; dat is de enige manier waarop hij een gestolen
+    // wachtwoord op tijd merkt.
+    if (await nieuwApparaat(app.db, user.id, req)) {
+      await meldAanGebruiker(
+        app,
+        req,
+        user.id,
+        'Nieuwe aanmelding bij Kluis',
+        'Er is ingelogd op je Kluis-account vanaf een apparaat dat we niet eerder zagen.',
+      )
+    }
 
     return {
       totpRequired: false,
@@ -158,6 +180,13 @@ const changePassword = defineRoute({
     })
     reply.setCookie(SESSION_COOKIE, token, sessionCookieOptions(expiresAt))
     await audit(app.db, req, { action: 'auth.password.changed', actorId: user.id })
+    await meldAanGebruiker(
+      app,
+      req,
+      user.id,
+      'Je wachtwoord is gewijzigd',
+      'Het wachtwoord van je Kluis-account is zojuist gewijzigd.',
+    )
     return { ok: true }
   },
 })
@@ -200,7 +229,7 @@ const setup = defineRoute({
   },
 })
 
-function sessionCookieOptions(expiresAt: Date) {
+export function sessionCookieOptions(expiresAt: Date) {
   return {
     path: '/',
     httpOnly: true,

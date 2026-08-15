@@ -7,6 +7,16 @@ import { badRequest, conflict, forbidden } from '../http/errors.js'
 
 export type NodeRow = typeof nodes.$inferSelect
 
+/**
+ * Een datum uit een ruwe query leesbaar maken.
+ *
+ * Drizzle geeft bij db.execute geen Date terug maar de tekst zoals Postgres hem
+ * levert; alleen bij een select via het schema wordt hij omgezet. Dat is een
+ * makkelijke om over te struikelen.
+ */
+const datum = (waarde: string | Date) =>
+  (waarde instanceof Date ? waarde : new Date(waarde)).toLocaleDateString('nl-NL')
+
 export type Listing = {
   id: string
   kind: 'folder' | 'file' | 'link'
@@ -349,6 +359,44 @@ export async function copy(
  */
 export async function trash(db: Db, node: NodeRow, actorId: string): Promise<number> {
   if (node.parentId === null) throw forbidden('De hoofdmap kan niet verwijderd worden')
+
+  // Een bewaartermijn houdt iedereen tegen, ook een beheerder. Dat is het punt:
+  // een bewaarplicht die de beheerder kan omzeilen stelt tegenover een auditor
+  // niets voor. De termijn kan op de knoop zelf staan of op een voorouder.
+  const vast = await db.execute<{ naam: string; tot: string }>(sql`
+    WITH RECURSIVE omhoog AS (
+      SELECT id, parent_id, name, retain_until FROM nodes WHERE id = ${node.id}
+      UNION ALL
+      SELECT n.id, n.parent_id, n.name, n.retain_until
+        FROM nodes n JOIN omhoog o ON n.id = o.parent_id
+    )
+    SELECT name AS naam, retain_until AS tot FROM omhoog
+     WHERE retain_until IS NOT NULL AND retain_until > now()
+     ORDER BY retain_until DESC LIMIT 1
+  `)
+  if (vast.length) {
+    throw forbidden(
+      `Hier ligt een bewaartermijn op via ${vast[0]!.naam}, tot ${datum(vast[0]!.tot)}`,
+    )
+  }
+
+  // Ook iets diep in de tak met een eigen termijn houdt het weggooien tegen.
+  const eronder = await db.execute<{ naam: string; tot: string }>(sql`
+    WITH RECURSIVE omlaag AS (
+      SELECT id, name, retain_until FROM nodes WHERE id = ${node.id}
+      UNION ALL
+      SELECT k.id, k.name, k.retain_until
+        FROM nodes k JOIN omlaag o ON k.parent_id = o.id WHERE k.deleted_at IS NULL
+    )
+    SELECT name AS naam, retain_until AS tot FROM omlaag
+     WHERE retain_until IS NOT NULL AND retain_until > now()
+     ORDER BY retain_until DESC LIMIT 1
+  `)
+  if (eronder.length) {
+    throw forbidden(
+      `Hier zit ${eronder[0]!.naam} in met een bewaartermijn tot ${datum(eronder[0]!.tot)}`,
+    )
+  }
 
   const rows = await db.execute<{ id: string }>(sql`
     WITH RECURSIVE down AS (

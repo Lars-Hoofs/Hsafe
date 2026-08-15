@@ -103,7 +103,44 @@ export const sessions = pgTable('sessions', {
   lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  /** Hoe deze sessie in het overzicht heet, bijvoorbeeld "Chrome op Mac". */
+  label: text(),
 })
+
+export const passkeys = pgTable('passkeys', {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  credentialId: text('credential_id').notNull().unique(),
+  publicKey: text('public_key').notNull(),
+  counter: bigint({ mode: 'number' }).notNull().default(0),
+  transports: text().notNull().default(''),
+  name: text().notNull().default('Passkey'),
+  createdAt: now(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+})
+
+export const webauthnChallenges = pgTable('webauthn_challenges', {
+  challenge: text().primaryKey(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  soort: text().$type<'registratie' | 'aanmelden'>().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+})
+
+export const loginNetworks = pgTable(
+  'login_networks',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    cidr: text().notNull(),
+    note: text().notNull().default(''),
+    createdAt: now(),
+  },
+  (t) => [unique('login_networks_user_id_cidr_key').on(t.userId, t.cidr)],
+)
 
 export const appPasswords = pgTable('app_passwords', {
   id: uuid().primaryKey().defaultRandom(),
@@ -126,6 +163,8 @@ export const nodes = pgTable('nodes', {
   name: text().notNull(),
   ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'set null' }),
   currentVersionId: uuid('current_version_id'),
+  /** Binnen deze termijn kan er niets weg, ook niet door een beheerder. */
+  retainUntil: timestamp('retain_until', { withTimezone: true }),
   /** Alleen uiterlijk, om een map in een lange lijst terug te vinden. */
   color: text(),
   icon: text(),

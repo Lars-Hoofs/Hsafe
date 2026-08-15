@@ -20,6 +20,7 @@ import { totpRoutes } from './routes/totp.js'
 import { purgeRoute, trashRoutes } from './routes/trash.js'
 import { versionRoutes, vergelijkRoute } from './routes/versions.js'
 import { ophaalRoute, uitpakRoute } from './routes/binnenhalen.js'
+import { beveiligingRoutes } from './routes/beveiliging.js'
 import { bulkRoutes } from './routes/bulk.js'
 import { deelbeheerRoutes, paginatelRoute, watermerkRoute } from './routes/deelbeheer.js'
 import { downloadRoute, downloadUrlRoute, zipRoute, zipUrlRoute } from './routes/downloads.js'
@@ -99,6 +100,7 @@ export async function buildApp(
     ...adminRoutes,
     ...statusRoutes,
     ...nodeRoutes,
+    ...beveiligingRoutes,
     ...bulkRoutes,
     ophaalRoute(storage),
     uitpakRoute(storage),

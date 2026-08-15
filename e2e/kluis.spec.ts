@@ -442,6 +442,53 @@ test('beheer: statuspagina, opslag en instellingen', async ({ page }) => {
   await expect(page.getByText('30 (uit de omgeving)')).toBeVisible()
 })
 
+test('beveiliging: sessies, bewaartermijn en ruime links', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('E-mailadres').fill(BEHEERDER)
+  await page.getByLabel('Wachtwoord').fill(WACHTWOORD)
+  await page.getByRole('button', { name: 'Aanmelden' }).click()
+
+  // Sessies staan bij de accountinstellingen, met dit apparaat gemarkeerd.
+  await page.getByRole('link', { name: 'Instellingen', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Waar je aangemeld bent' })).toBeVisible()
+  await expect(page.getByText('dit apparaat')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Passkeys' })).toBeVisible()
+  await expect(page.getByText('Geen beperking; inloggen kan overal vandaan.')).toBeVisible()
+
+  // Een bewaartermijn houdt ook een beheerder tegen.
+  await page.goto('/')
+  page.once('dialog', (dialoog) => void dialoog.accept('Bewaren'))
+  await page.getByRole('button', { name: 'Nieuwe map' }).click()
+
+  const map = await page.evaluate(async () => {
+    const inhoud = await (await fetch('/api/nodes/root')).json()
+    return inhoud.children.find((k: { name: string }) => k.name === 'Bewaren').id as string
+  })
+  const gezet = await page.evaluate(async (id: string) => {
+    const csrf = document.cookie.match(/kluis_csrf=([^;]+)/)![1]
+    const response = await fetch(`/api/nodes/${id}/bewaartermijn`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'x-csrf-token': csrf },
+      body: JSON.stringify({ until: new Date(Date.now() + 86400000 * 365).toISOString() }),
+    })
+    return response.status
+  }, map)
+  expect(gezet).toBe(200)
+
+  page.once('dialog', (dialoog) => void dialoog.accept())
+  await page
+    .getByRole('table')
+    .getByRole('row', { name: /Bewaren/ })
+    .getByRole('button', { name: 'Verwijderen' })
+    .click()
+  await expect(page.getByText(/bewaartermijn/)).toBeVisible()
+
+  // En de signalering van ruime links.
+  await page.getByRole('link', { name: 'Gebruikers' }).click()
+  await page.getByRole('button', { name: 'Links nakijken' }).click()
+  await expect(page.getByRole('heading', { name: 'Links die opvallen' })).toBeVisible()
+})
+
 test('beheer toont gebruikers en de audit log', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('E-mailadres').fill(BEHEERDER)

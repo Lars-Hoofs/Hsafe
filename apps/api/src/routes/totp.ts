@@ -17,6 +17,7 @@ import { adminOnly, anyone, loggedIn } from '../authz/policies.js'
 import { recoveryCodes, users } from '../db/schema.js'
 import { badRequest, unauthorized } from '../http/errors.js'
 import { defineRoute, type Route } from '../http/route.js'
+import { meldAanGebruiker } from './beveiliging.js'
 
 const sessionCookie = (expiresAt: Date) =>
   ({ path: '/', httpOnly: true, secure: true, sameSite: 'lax', expires: expiresAt }) as const
@@ -91,6 +92,13 @@ const disable = defineRoute({
       .where(eq(users.id, user.id))
     await app.db.delete(recoveryCodes).where(eq(recoveryCodes.userId, user.id))
     await audit(app.db, req, { action: 'totp.disabled', actorId: user.id })
+    await meldAanGebruiker(
+      app,
+      req,
+      user.id,
+      'Tweefactor is uitgezet',
+      'De tweefactorbeveiliging van je Kluis-account is zojuist uitgezet.',
+    )
     return { ok: true }
   },
 })

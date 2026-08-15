@@ -130,6 +130,37 @@ identity provider, met een SMTP-server en met een draaiende ClamAV.
 - [x] `SECURITY.md` beschrijft het dreigingsmodel en wat er niet beschermd wordt
 - [x] Upgrade-pad gedocumenteerd
 
+## De honderd punten, 15 augustus 2026
+
+Na de zeven fasen zijn er honderd losse verbeteringen bijgekomen, in negen
+batches. De lijst met wat elk punt is staat in `docs/roadmap-100.md`; ze zijn
+alle honderd af, met tests en met de hand nagelopen tegen een draaiende
+installatie.
+
+Wat er in grote lijnen bij is gekomen:
+
+- Selecteren en bulkacties, zip-download, persoonlijke labels
+- Vijf weergaven (lijst, compact, raster, galerij, kolommen), sorteren,
+  kolommen, mapkleuren, een detailpaneel
+- Recent, favorieten, snelkoppelingen, een commandopalet, zoekfilters
+- Een uploadwachtrij, ophalen vanaf een URL, zip uitpakken
+- Aanleverlinks, bezoeklog, watermerk op pdf, qr, huisstijl
+- Opmerkingen met vermeldingen, vergrendelen, akkoord vragen, een tekstbewerker
+- Versies vergelijken, benoemen en vastzetten; terugzetten naar een moment
+- Een statuspagina, opslagoverzicht, geplande backup, instellingen in de UI
+- Sessiebeheer, passkeys, adresbeperking, bewaartermijnen, auditexport
+
+Drie dingen die daarbij zijn opgevallen en die het vermelden waard zijn:
+
+- Ophalen vanaf een URL laat de server verbinden naar een adres dat de
+  gebruiker kiest. Alle maatregelen daartegen staan in `files/ophalen.ts`, met
+  tien tests eromheen.
+- Een bewaartermijn houdt ook een beheerder tegen. Dat is het punt: een
+  bewaarplicht die de beheerder kan omzeilen stelt tegenover een auditor niets
+  voor.
+- Passkeys draaien op `@simplewebauthn/server`. Webauthn zelf nabouwen is
+  precies het soort crypto dat je niet zelf schrijft.
+
 ## Openstaande vragen voor Lars
 
 - Domeinnaam voor de test-deployment (nu: `localhost` met self-signed TLS).

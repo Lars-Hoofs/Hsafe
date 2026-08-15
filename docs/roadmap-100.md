@@ -8,6 +8,9 @@ Per batch geldt dezelfde lus als in PROGRESS.md: bouwen, `pnpm verify` draaien,
 de output lezen, afvinken, committen. Een punt is pas af als het tegen de
 draaiende stack werkt, niet alleen tegen een test met verzonnen data.
 
+**Alle honderd staan.** 312 tests, dertien e2e-scenario's, en elke batch met de
+hand tegen een draaiende installatie nagelopen.
+
 ## Batch 1 - Selecteren en bulk
 
 - [x] 1. Aanvinkvakje per regel, plus een in de tabelkop voor alles in de map
@@ -125,12 +128,12 @@ draaiende stack werkt, niet alleen tegen een test met verzonnen data.
 
 ## Batch 9 - Beveiliging
 
-- [ ] 92. Actieve sessies zien en intrekken
-- [ ] 93. Mail bij nieuw apparaat, wachtwoordwijziging, 2FA uit
-- [ ] 94. Passkeys naast TOTP
-- [ ] 95. Inloggen beperken tot IP-reeksen per account
-- [ ] 96. Zware beheerdersacties achter een tweede wachtwoordbevestiging
-- [ ] 97. Audit log exporteren en naar syslog doorzetten
-- [ ] 98. Bewaartermijn op een map
-- [ ] 99. Sleutelrotatie met een commando
-- [ ] 100. Signalering van te ruime deellinks
+- [x] 92. Actieve sessies zien en intrekken
+- [x] 93. Mail bij nieuw apparaat, wachtwoordwijziging, 2FA uit
+- [x] 94. Passkeys naast TOTP
+- [x] 95. Inloggen beperken tot IP-reeksen per account
+- [x] 96. Zware beheerdersacties achter een tweede wachtwoordbevestiging
+- [x] 97. Audit log exporteren en naar syslog doorzetten
+- [x] 98. Bewaartermijn op een map
+- [x] 99. Sleutelrotatie met een commando
+- [x] 100. Signalering van te ruime deellinks

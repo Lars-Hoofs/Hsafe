@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError, grootte, opgemaakt, type User } from '../api.js'
+import { Auditexport, RuimeLinks } from '../components/Beveiliging.js'
 import { Draaien, Instellingen, Opslagoverzicht } from '../components/Draaien.js'
 import { Schil } from '../components/Schil.js'
 
@@ -26,7 +27,7 @@ type Regel = {
   detail: Record<string, unknown>
 }
 
-type Tab = 'gebruikers' | 'groepen' | 'log' | 'draaien' | 'opslag' | 'instellingen'
+type Tab = 'gebruikers' | 'groepen' | 'log' | 'draaien' | 'opslag' | 'instellingen' | 'links'
 
 export function Beheer({ user }: { user: User }) {
   const [tab, setTab] = useState<Tab>(
@@ -67,6 +68,9 @@ export function Beheer({ user }: { user: User }) {
         >
           Instellingen
         </button>
+        <button className={tab === 'links' ? 'actief' : ''} onClick={() => setTab('links')}>
+          Links nakijken
+        </button>
         <button className={tab === 'log' ? 'actief' : ''} onClick={() => setTab('log')}>
           Audit log
         </button>
@@ -77,7 +81,13 @@ export function Beheer({ user }: { user: User }) {
       {tab === 'draaien' && <Draaien />}
       {tab === 'opslag' && <Opslagoverzicht />}
       {tab === 'instellingen' && <Instellingen />}
-      {tab === 'log' && <AuditLog />}
+      {tab === 'links' && <RuimeLinks />}
+      {tab === 'log' && (
+        <>
+          <Auditexport />
+          <AuditLog />
+        </>
+      )}
     </Schil>
   )
 }
